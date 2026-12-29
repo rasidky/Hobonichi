@@ -1,0 +1,110 @@
+use chrono::Utc;
+use rusqlite::{Connection, Transaction};
+
+use crate::core::error::{AppError, AppResult};
+
+/// (version id, SQL batch)
+const MIGRATION_SCRIPTS: &[(&str, &str)] = &[
+    (
+        "001_foundation",
+        include_str!("../../migrations/001_foundation.sql"),
+    ),
+    (
+        "002_core_schema",
+        include_str!("../../migrations/002_core_schema.sql"),
+    ),
+    (
+        "003_notes",
+        include_str!("../../migrations/003_notes.sql"),
+    ),
+];
+
+pub fn run_pending(conn: &Connection) -> AppResult<Vec<String>> {
+    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+    ensure_ledger(conn)?;
+
+    let mut applied_now = Vec::new();
+    for (version, sql) in MIGRATION_SCRIPTS {
+        if is_applied(conn, version)? {
+            continue;
+        }
+        apply_one(conn, version, sql)?;
+        applied_now.push((*version).to_string());
+    }
+    Ok(applied_now)
+}
+
+fn ensure_ledger(conn: &Connection) -> AppResult<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (
+            version TEXT PRIMARY KEY NOT NULL,
+            applied_at TEXT NOT NULL
+        );",
+    )?;
+    Ok(())
+}
+
+fn is_applied(conn: &Connection, version: &str) -> AppResult<bool> {
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(1) FROM schema_migrations WHERE version = ?1",
+        [version],
+        |row| row.get(0),
+    )?;
+    Ok(count > 0)
+}
+
+fn apply_one(conn: &Connection, version: &str, sql: &str) -> AppResult<()> {
+    let tx: Transaction<'_> = conn
+        .unchecked_transaction()
+        .map_err(|err| AppError::Database(err))?;
+
+    tx.execute_batch(sql)?;
+
+    let applied_at = Utc::now().to_rfc3339();
+    tx.execute(
+        "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
+        (version, applied_at),
+    )?;
+
+    tx.commit()?;
+    tracing::info!(migration = version, "applied database migration");
+    Ok(())
+}
+
+pub fn list_applied(conn: &Connection) -> AppResult<Vec<String>> {
+    ensure_ledger(conn)?;
+    let mut stmt = conn.prepare(
+        "SELECT version FROM schema_migrations ORDER BY version ASC",
+    )?;
+    let versions = stmt
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(versions)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn applies_all_migrations_idempotently() {
+        let conn = Connection::open_in_memory().expect("in-memory db");
+        let first = run_pending(&conn).expect("first run");
+        assert_eq!(first.len(), MIGRATION_SCRIPTS.len());
+
+        let second = run_pending(&conn).expect("second run");
+        assert!(second.is_empty());
+
+        let applied = list_applied(&conn).expect("list");
+        assert_eq!(applied.len(), MIGRATION_SCRIPTS.len());
+
+        let notes_exists: i64 = conn
+            .query_row(
+                "SELECT COUNT(1) FROM sqlite_master WHERE name = 'notes'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("count notes table");
+        assert_eq!(notes_exists, 1);
+    }
+}
