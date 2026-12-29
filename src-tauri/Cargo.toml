@@ -1,6 +1,6 @@
 [package]
 name = "hobonichi"
-version = "0.3.0"
+version = "0.4.0"
 description = "Offline-first personal productivity workspace"
 authors = ["rasid"]
 edition = "2024"

@@ -46,10 +46,15 @@ tags: [hobonichi, roadmap]
 
 **Exit criteria:** create/edit/save a note and find its `.md` under the workspace; folders, tags, pin, favorite, trash work; FTS search returns highlighted hits; editing the file outside the app is detected; import/export works; `npm run build` + `cargo test` pass.
 
-## Phase 4 — Tasks + live dashboard data
+## Phase 4A — Tasks, Kanban, projects, dashboard ✅
 
-- Task list, subtasks, priorities, due dates
-- Replace dashboard mocks with SQLite queries
+- [x] Task CRUD, subtasks, list views, Kanban, projects, tags, note links
+- [x] Dashboard task widgets (today / overdue / upcoming / completed today / project progress)
+- [x] MyHobonichi branding + stationery palette
+
+**Next:** Phase 4B (recurring tasks + reminders) after you verify 4A on Windows.
+
+## Phase 4B — Recurring tasks & reminders (planned)
 
 ## Phase 5 — SQL script library
 
@@ -66,4 +71,4 @@ tags: [hobonichi, roadmap]
 
 ---
 
-**Next:** Phase 4 — Tasks + live dashboard data. Wait for your approval after verifying Phase 3 on Windows.
+**Next:** Verify Phase 4A, then approve Phase 4B (recurrence + notifications).

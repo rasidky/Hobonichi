@@ -14,6 +14,13 @@ use crate::ipc::notes::{
     notes_set_tags, notes_trash, tags_create, tags_delete, tags_list,
 };
 use crate::ipc::system::get_foundation_status;
+use crate::ipc::tasks::{
+    dashboard_task_stats, projects_archive, projects_create, projects_delete, projects_list,
+    projects_restore, projects_update, tasks_archive, tasks_create, tasks_create_note,
+    tasks_create_subtask, tasks_duplicate, tasks_get, tasks_link_note, tasks_list,
+    tasks_list_for_note, tasks_purge, tasks_reorder, tasks_restore, tasks_set_tags, tasks_trash,
+    tasks_unarchive, tasks_unlink_note, tasks_update, tasks_update_subtask,
+};
 use crate::workspace::bootstrap::initialize;
 use crate::workspace::state::AppState;
 
@@ -70,6 +77,31 @@ pub fn run() {
             tags_list,
             tags_create,
             tags_delete,
+            projects_list,
+            projects_create,
+            projects_update,
+            projects_archive,
+            projects_restore,
+            projects_delete,
+            tasks_list,
+            tasks_get,
+            tasks_create,
+            tasks_update,
+            tasks_create_subtask,
+            tasks_update_subtask,
+            tasks_reorder,
+            tasks_duplicate,
+            tasks_trash,
+            tasks_restore,
+            tasks_archive,
+            tasks_unarchive,
+            tasks_purge,
+            tasks_set_tags,
+            tasks_link_note,
+            tasks_unlink_note,
+            tasks_create_note,
+            tasks_list_for_note,
+            dashboard_task_stats,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

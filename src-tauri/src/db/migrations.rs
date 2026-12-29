@@ -17,6 +17,10 @@ const MIGRATION_SCRIPTS: &[(&str, &str)] = &[
         "003_notes",
         include_str!("../../migrations/003_notes.sql"),
     ),
+    (
+        "004_tasks",
+        include_str!("../../migrations/004_tasks.sql"),
+    ),
 ];
 
 pub fn run_pending(conn: &Connection) -> AppResult<Vec<String>> {

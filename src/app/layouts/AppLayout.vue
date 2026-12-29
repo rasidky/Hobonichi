@@ -20,7 +20,7 @@ const { isGlobalLoading } = storeToRefs(ui);
 watch(
   () => route.meta.title,
   (title) => {
-    document.title = title ? `${title} — Hobonichi` : "Hobonichi";
+    document.title = title ? `${title} — MyHobonichi` : "MyHobonichi";
   },
   { immediate: true },
 );

@@ -1,6 +1,6 @@
 # Hobonichi — agent context
 
-Offline-first personal productivity desktop app (Tauri 2 + Vue 3 + Rust + SQLite).
+**MyHobonichi** — Your Daily Workspace. Offline-first personal productivity desktop app (Tauri 2 + Vue 3 + Rust + SQLite). User-facing name is MyHobonichi; keep `com.hobonichi.app` and workspace paths unchanged.
 
 ## Layout
 
@@ -20,11 +20,12 @@ Offline-first personal productivity desktop app (Tauri 2 + Vue 3 + Rust + SQLite
 - Body lives on disk (LF-normalized UTF-8); SQLite stores metadata, `content_hash` (SHA-256 hex), `excerpt`, FTS rows — keep them in sync in `features/notes/service.rs`.
 - Theme: `localStorage` key `hobonichi.theme` (`light` | `dark` | `system`); sidebar `hobonichi.sidebar.collapsed`.
 - Notes UI prefs: `hobonichi.notes.mode`, `hobonichi.notes.language`, `hobonichi.notes.sidebar.visible`, `hobonichi.notes.layout`, `hobonichi.notes.width.sidebar`, `hobonichi.notes.width.list`.
-- Phase 3 done: Notes is the only feature with CRUD. Dashboard data is still mocked; Tasks, SQL Scripts, Files, Calendar, Journal are placeholders — do not build ahead.
+- Phase 3: Notes CRUD. Phase 4A: Tasks CRUD, list/kanban, projects, subtasks, tags, note links, dashboard task stats. Recurring tasks + desktop reminders are Phase 4B (not built yet).
 
 ## Notes feature map
 
-- Rust: `features/notes/{models,fs,repo,service}.rs`, commands in `ipc/notes.rs`, migration `003_notes.sql`.
+- Rust notes: `features/notes/…`, `ipc/notes.rs`, migration `003_notes.sql`.
+- Rust tasks: `features/tasks/{models,repo,service}.rs`, `ipc/tasks.rs`, migration `004_tasks.sql` (`projects`, `task_notes`, task columns).
 - Frontend: `src/features/notes/views/NotesWorkspaceView.vue` (orchestrator), `stores/notesStore.ts`, `api/notesApi.ts`, `components/*`, `utils/markdown.ts`, `shared/types/notes.ts`.
 - Editor: CodeMirror 6 (`MarkdownEditor.vue`); preview: `markdown-it` + DOMPurify (`MarkdownPreview.vue`). File pickers: `@tauri-apps/plugin-dialog`.
 

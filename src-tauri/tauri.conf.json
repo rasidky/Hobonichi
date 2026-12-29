@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Hobonichi",
-  "version": "0.3.0",
+  "productName": "MyHobonichi",
+  "version": "0.4.0",
   "identifier": "com.hobonichi.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Hobonichi",
+        "title": "MyHobonichi",
         "width": 1280,
         "height": 800,
         "minWidth": 900,

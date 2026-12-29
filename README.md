@@ -1,6 +1,6 @@
-# Hobonichi
+# MyHobonichi
 
-Offline-first personal productivity desktop app (notes, tasks, SQL scripts, files, journal). **Phase 1–3** complete: Rust/SQLite foundation, application shell, and a working **Notes** workspace (Markdown files on disk + SQLite metadata, full-text search, folders, tags, trash).
+**Your Daily Workspace** — offline-first personal productivity desktop app (notes, tasks, SQL scripts, files, journal). **Phase 1–3** deliver notes; **Phase 4A** adds task management, Kanban, projects, and live task widgets on the dashboard.
 
 **Stack:** Tauri 2 · Rust · Vue 3 · Vite · TypeScript · Pinia · Vue Router · Tailwind CSS 4 · SQLite.
 

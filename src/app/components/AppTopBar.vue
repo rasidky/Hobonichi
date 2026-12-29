@@ -19,7 +19,7 @@ const pageTitle = computed(() => {
   const match = PRIMARY_NAV.find((n) => n.name === route.name);
   if (match) return match.title;
   if (route.path === SETTINGS_PATH) return "Settings";
-  return "Hobonichi";
+  return "MyHobonichi";
 });
 
 function setTheme(mode: ThemeMode) {

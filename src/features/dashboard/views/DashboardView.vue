@@ -1,26 +1,25 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronRight, RefreshCw } from "@lucide/vue";
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
 import { useUiStore } from "@/app/stores/ui";
 import { useFoundationStatus } from "@/shared/composables/useFoundationStatus";
+import { useDashboardTaskStats } from "@/features/dashboard/composables/useDashboardTaskStats";
 import {
   MOCK_QUICK_ACTIONS,
   MOCK_RECENT_NOTES,
   MOCK_RECENT_SQL,
-  MOCK_TASK_SUMMARY,
 } from "@/features/dashboard/data/mockDashboard";
+import { formatDue } from "@/features/tasks/utils/taskFormat";
 import HiCard from "@/shared/ui/HiCard.vue";
 import HiButton from "@/shared/ui/HiButton.vue";
 
 const ui = useUiStore();
 const foundationOpen = ref(false);
 const { status, loading, loadStatus } = useFoundationStatus({ loadOnMount: true });
+const { stats, loading: tasksLoading, reload: reloadTasks } = useDashboardTaskStats();
 
-function priorityClass(priority: string) {
-  if (priority === "high") return "text-red-600 dark:text-red-400";
-  if (priority === "medium") return "text-amber-600 dark:text-amber-400";
-  return "text-zinc-500";
-}
+const todayPreview = computed(() => stats.value?.today.slice(0, 3) ?? []);
 
 function onQuickAction(id: string) {
   if (id === "search") ui.openSearch();
@@ -30,54 +29,99 @@ function onQuickAction(id: string) {
 <template>
   <div class="mx-auto max-w-5xl space-y-6 p-6">
     <header>
-      <h2 class="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-        Good day
+      <h2 class="text-lg font-semibold tracking-tight text-brand-forest dark:text-brand-matcha">
+        Your Daily Workspace
       </h2>
       <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-        Overview uses mock data until Phase 3+. Foundation IPC from Phase 1 remains available below.
+        Task summaries load from SQLite. Notes and SQL widgets remain mock until later phases.
       </p>
     </header>
 
-    <h3 class="sr-only">Task summary</h3>
-    <div class="grid gap-3 sm:grid-cols-3">
-      <HiCard v-for="task in MOCK_TASK_SUMMARY" :key="task.id">
-        <p class="text-sm font-medium text-zinc-800 dark:text-zinc-100">{{ task.title }}</p>
-        <p class="mt-2 flex justify-between text-xs">
-          <span class="text-zinc-500">Due {{ task.dueLabel }}</span>
-          <span :class="priorityClass(task.priority)">{{ task.priority }}</span>
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="text-sm font-medium text-zinc-800 dark:text-zinc-100">Tasks</h3>
+      <HiButton variant="ghost" size="sm" :loading="tasksLoading" @click="reloadTasks()">
+        <RefreshCw class="size-3.5" />
+        Refresh
+      </HiButton>
+    </div>
+
+    <div v-if="stats" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <HiCard title="Today" :description="`${stats.today.length} open`">
+        <ul class="space-y-2 text-sm">
+          <li v-for="task in todayPreview" :key="task.id" class="truncate">{{ task.title }}</li>
+          <li v-if="stats.today.length === 0" class="text-zinc-500">Nothing scheduled for today.</li>
+        </ul>
+        <RouterLink class="mt-3 inline-block text-xs text-brand-sage hover:underline" to="/tasks">Open Tasks</RouterLink>
+      </HiCard>
+      <HiCard title="Overdue" :description="`${stats.overdue.length} tasks`">
+        <ul class="space-y-1 text-sm">
+          <li v-for="task in stats.overdue.slice(0, 3)" :key="task.id" class="truncate text-red-700 dark:text-red-400">
+            {{ task.title }}
+          </li>
+          <li v-if="stats.overdue.length === 0" class="text-zinc-500">You're caught up.</li>
+        </ul>
+      </HiCard>
+      <HiCard title="Upcoming" :description="`${stats.upcoming.length} scheduled`">
+        <ul class="space-y-1 text-sm">
+          <li v-for="task in stats.upcoming.slice(0, 3)" :key="task.id">
+            <span class="truncate">{{ task.title }}</span>
+            <span class="ml-1 text-xs text-zinc-500">{{ formatDue(task.dueAt) }}</span>
+          </li>
+        </ul>
+      </HiCard>
+      <HiCard title="Completed today" :description="`${stats.completedTodayCount} done`">
+        <p class="text-2xl font-semibold tabular-nums text-brand-forest dark:text-brand-matcha">
+          {{ stats.completedTodayCount }}
         </p>
       </HiCard>
     </div>
 
-    <div class="grid gap-6 lg:grid-cols-2">
-        <HiCard title="Recent notes" description="Mock data">
-          <ul class="divide-y divide-zinc-100 dark:divide-zinc-800">
-            <li
-              v-for="note in MOCK_RECENT_NOTES"
-              :key="note.id"
-              class="flex justify-between gap-2 py-2 text-sm"
-            >
-              <span class="truncate font-medium">{{ note.title }}</span>
-              <span class="shrink-0 text-xs text-zinc-500">{{ note.editedLabel }}</span>
-            </li>
-          </ul>
-        </HiCard>
+    <HiCard v-if="stats && stats.projectProgress.length > 0" title="Project progress">
+      <ul class="space-y-3">
+        <li v-for="row in stats.projectProgress" :key="row.project.id">
+          <div class="flex justify-between text-sm">
+            <span>{{ row.project.name }}</span>
+            <span class="text-zinc-500">{{ row.percentDone }}%</span>
+          </div>
+          <div class="mt-1 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800">
+            <div
+              class="h-1.5 rounded-full bg-brand-sage"
+              :style="{ width: `${row.percentDone}%` }"
+            />
+          </div>
+        </li>
+      </ul>
+    </HiCard>
 
-        <HiCard title="Recent SQL scripts" description="Mock data">
-          <ul class="divide-y divide-zinc-100 dark:divide-zinc-800">
-            <li
-              v-for="sql in MOCK_RECENT_SQL"
-              :key="sql.id"
-              class="flex justify-between gap-2 py-2 text-sm"
-            >
-              <span class="truncate">
-                <span class="font-medium">{{ sql.title }}</span>
-                <span class="ml-2 text-xs text-zinc-500">{{ sql.dialect }}</span>
-              </span>
-              <span class="shrink-0 text-xs text-zinc-500">{{ sql.editedLabel }}</span>
-            </li>
-          </ul>
-        </HiCard>
+    <div class="grid gap-6 lg:grid-cols-2">
+      <HiCard title="Recent notes" description="Mock data">
+        <ul class="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <li
+            v-for="note in MOCK_RECENT_NOTES"
+            :key="note.id"
+            class="flex justify-between gap-2 py-2 text-sm"
+          >
+            <span class="truncate font-medium">{{ note.title }}</span>
+            <span class="shrink-0 text-xs text-zinc-500">{{ note.editedLabel }}</span>
+          </li>
+        </ul>
+      </HiCard>
+
+      <HiCard title="Recent SQL scripts" description="Mock data">
+        <ul class="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <li
+            v-for="sql in MOCK_RECENT_SQL"
+            :key="sql.id"
+            class="flex justify-between gap-2 py-2 text-sm"
+          >
+            <span class="truncate">
+              <span class="font-medium">{{ sql.title }}</span>
+              <span class="ml-2 text-xs text-zinc-500">{{ sql.dialect }}</span>
+            </span>
+            <span class="shrink-0 text-xs text-zinc-500">{{ sql.editedLabel }}</span>
+          </li>
+        </ul>
+      </HiCard>
     </div>
 
     <HiCard title="Quick actions">
@@ -93,6 +137,9 @@ function onQuickAction(id: string) {
         >
           {{ action.label }}
         </HiButton>
+        <RouterLink to="/tasks">
+          <HiButton variant="secondary" size="sm">Open Tasks</HiButton>
+        </RouterLink>
       </div>
     </HiCard>
 

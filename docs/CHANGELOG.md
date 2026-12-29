@@ -6,6 +6,26 @@ tags: [hobonichi, changelog]
 
 All notable changes to the **Hobonichi application project** (not user data).
 
+## [0.4.0] — 2026-12-29
+
+### Phase 4A — Tasks, Kanban, projects, dashboard
+
+**Branding:** user-facing **MyHobonichi — Your Daily Workspace** (identifier `com.hobonichi.app` unchanged).
+
+**Rust / SQLite**
+
+- Migration `004_tasks`: `projects`, `task_notes`, task columns (`project_id`, `start_at`, `archived_at`, `deleted_at`) + indexes.
+- `features/tasks` domain + `ipc/tasks.rs` (projects, tasks, subtasks, reorder, tags, note links, dashboard stats).
+- Reuses `tags` / `tag_links` with `entity_type = 'task'`.
+
+**Frontend**
+
+- `TasksWorkspaceView`: list + Kanban, views (inbox/today/…), projects, detail panel, subtasks, note linking, stationery palette tokens.
+- Dashboard task cards from SQLite via `dashboard_task_stats`.
+- Notes editor shows linked tasks; tasks can open linked notes.
+
+**Not in 4A:** recurring tasks, reminders/notifications (Phase 4B).
+
 ## [0.3.0] — 2026-12-29
 
 ### Phase 3 — Notes management & Markdown editor

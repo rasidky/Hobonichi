@@ -3,6 +3,7 @@ import DashboardView from "@/features/dashboard/views/DashboardView.vue";
 import FeaturePlaceholderView from "@/features/shared/views/FeaturePlaceholderView.vue";
 import SettingsView from "@/features/settings/views/SettingsView.vue";
 import NotesWorkspaceView from "@/features/notes/views/NotesWorkspaceView.vue";
+import TasksWorkspaceView from "@/features/tasks/views/TasksWorkspaceView.vue";
 
 const placeholderRoutes: RouteRecordRaw[] = [
   {
@@ -14,9 +15,8 @@ const placeholderRoutes: RouteRecordRaw[] = [
   {
     path: "/tasks",
     name: "tasks",
-    component: FeaturePlaceholderView,
+    component: TasksWorkspaceView,
     meta: { title: "Tasks" },
-    props: { featureName: "Tasks", phaseLabel: "Phase 4" },
   },
   {
     path: "/sql-scripts",

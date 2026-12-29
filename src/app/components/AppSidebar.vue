@@ -1,17 +1,29 @@
 <script setup lang="ts">
+import { onMounted, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { PanelLeftClose, PanelLeft, Settings } from "@lucide/vue";
 import { PRIMARY_NAV, SETTINGS_PATH } from "@/shared/config/navigation";
 import { useUiStore } from "@/app/stores/ui";
 import HiButton from "@/shared/ui/HiButton.vue";
+import { tasksApi } from "@/features/tasks/api/tasksApi";
+import type { ProjectSummary } from "@/shared/types/tasks";
 
 const ui = useUiStore();
 const { sidebarCollapsed } = storeToRefs(ui);
+const projects = ref<ProjectSummary[]>([]);
+
+onMounted(async () => {
+  try {
+    projects.value = await tasksApi.listProjects();
+  } catch {
+    projects.value = [];
+  }
+});
 </script>
 
 <template>
   <aside
-    class="flex shrink-0 flex-col border-r border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/90"
+    class="bg-shell-sidebar flex shrink-0 flex-col border-r border-zinc-200 dark:border-zinc-800 dark:bg-zinc-900/90"
     :class="sidebarCollapsed ? 'w-14' : 'w-56'"
     :aria-label="sidebarCollapsed ? 'Collapsed navigation' : 'Main navigation'"
   >
@@ -23,7 +35,10 @@ const { sidebarCollapsed } = storeToRefs(ui);
         v-if="!sidebarCollapsed"
         class="truncate text-sm font-semibold tracking-tight"
       >
-        Hobonichi
+        <span class="block leading-tight">
+          <span class="text-brand-forest dark:text-brand-matcha">MyHobonichi</span>
+          <span class="block text-[10px] font-normal text-zinc-500">Your Daily Workspace</span>
+        </span>
       </span>
       <HiButton
         variant="ghost"
@@ -59,6 +74,22 @@ const { sidebarCollapsed } = storeToRefs(ui);
         </span>
       </RouterLink>
     </nav>
+
+    <div
+      v-if="!sidebarCollapsed && projects.length > 0"
+      class="border-t border-zinc-200/80 px-2 py-2 dark:border-zinc-800"
+    >
+      <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">Projects</p>
+      <RouterLink
+        v-for="p in projects.slice(0, 6)"
+        :key="p.id"
+        :to="{ name: 'tasks', query: { project: p.id } }"
+        class="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-white/70 dark:text-zinc-400 dark:hover:bg-zinc-800"
+      >
+        <span class="size-2 rounded-full" :style="{ backgroundColor: p.color }" />
+        <span class="truncate">{{ p.name }}</span>
+      </RouterLink>
+    </div>
 
     <footer class="border-t border-zinc-200 p-2 dark:border-zinc-800">
       <RouterLink

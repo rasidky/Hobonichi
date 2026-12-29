@@ -10,6 +10,13 @@
   --color-surface-muted: var(--color-zinc-50);
   --color-border: var(--color-zinc-200);
   --radius-ui: 0.375rem;
+
+  /* MyHobonichi stationery palette */
+  --color-brand-forest: #243129;
+  --color-brand-sage: #819477;
+  --color-brand-matcha: #d9dfc7;
+  --color-brand-paper: #f4f0e6;
+  --color-brand-terracotta: #ba8067;
 }
 
 html,
@@ -19,5 +26,9 @@ body,
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-brand-paper text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+}
+
+:root:not(.dark) .bg-shell-sidebar {
+  background-color: color-mix(in srgb, var(--color-brand-matcha) 35%, white);
 }
