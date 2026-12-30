@@ -6,6 +6,133 @@ tags: [hobonichi, changelog]
 
 All notable changes to the **Hobonichi application project** (not user data).
 
+## [0.11.0] — 2026-12-30
+
+### Phase 7B — Planner polish
+
+**Rust / SQLite**
+
+- Migration `011_planner_polish.sql`: `habits`, `habit_logs`, `mood_entries`, `calendar_reminder_fires`.
+- Planner service/repo: habit CRUD + toggle, mood per date, federated `activity_timeline`, `dashboard_planner_stats`, review journal from system templates.
+- Calendar: minimal ICS parse/write (`features/calendar/ics.rs`), `calendar_import_ics` / `calendar_export_ics`, `calendar_poll_event_reminders` with occurrence expansion.
+
+**Frontend**
+
+- Today: habits, mood slider, activity timeline with deep links.
+- Calendar: Import/Export ICS header actions; `useCalendarReminders` poll in app shell.
+- Journal: Weekly/monthly review buttons.
+- Dashboard: planner card via `useDashboardPlannerStats`.
+
+## [0.10.0] — 2026-12-30
+
+### Phase 6B — File previews & polish
+
+**Rust**
+
+- `files_preview` with kind detection (image, PDF, text, spreadsheet hint).
+- Link/unlink IPC for notes, tasks, SQL scripts; links included on `files_get`.
+- `dashboard_file_stats`: active/favorites/trash/broken refs, managed byte sum, attachments dir size walk, recent files, extension breakdown.
+
+**Frontend**
+
+- `FilePreviewPane` + `FileLinksPanel` in Files workspace.
+- Dashboard file library card via `useDashboardFileStats`.
+
+## [0.9.0] — 2026-12-30
+
+### Phase 5B — SQL polish
+
+**Rust / SQLite**
+
+- Migration `010_sql_polish.sql`: extended `sql_script_versions`; `sql_templates`, `sql_archive_daily_reports`, `sql_script_notes`, `sql_script_tasks`.
+- Version row inserted on content/metadata change before save; restore via IPC.
+- Starter SQL templates; `create_script_from_template` substitutes `{{date}}` from client local date.
+- Daily archive sets `archived_at` on scripts updated on that local date; `sql_unarchive`.
+- IPC: versions, templates, archive, link/unlink note & task, `dashboard_sql_stats`.
+
+**Frontend**
+
+- SQL workspace: version history panel with line diff, templates dialog, archive mode, daily archive action, notes/tasks links panel, read-only archived scripts.
+- Dashboard: live SQL stats card via `useDashboardSqlStats`.
+
+## [0.8.0] — 2026-12-30
+
+### Phase 4B — Recurring tasks & desktop reminders
+
+**Rust / SQLite**
+
+- Migration `009_tasks_recurring`: `tasks.recurrence_rule`, `reminder_minutes`, `reminder_fired_for_due`.
+- Shared calendar recurrence JSON; `next_due_after_complete` rolls parent tasks forward on complete (update + kanban).
+- IPC `tasks_poll_reminders`; `tauri-plugin-notification` registered for OS delivery.
+
+**Frontend**
+
+- Task detail: repeat preset + reminder lead time; list/kanban badges.
+- `useTaskReminders` in app shell polls every 60s and shows native notifications when permitted.
+
+## [0.7.0] — 2026-12-30
+
+### Phase 7A — Calendar, daily journal, Today workspace
+
+**Rust / SQLite**
+
+- Migration `007_calendar_journal`: `calendar_events`, categories, reminders, journal extensions, `journal_templates`, `journal_entries_fts`.
+- Domains `features/calendar`, `features/journal`, `features/planner`; IPC commands; journal markdown under `workspace/journal/`.
+
+**Frontend**
+
+- `CalendarWorkspaceView`, `JournalWorkspaceView`, `TodayWorkspaceView` (`/today`); calendar prefs in `localStorage`.
+
+**Not in 7A:** timeline, reviews, habits/mood, ICS, OS notification delivery (Phase 7B).
+
+### Phase 8A — Global search & unified FTS
+
+**Rust / SQLite**
+
+- Migration `008_search`: `tasks_fts`, `calendar_events_fts`, `projects_fts`, `search_index_state`.
+- `features/search` federates module FTS tables, merges/ranks hits, `sync_derived_indices` on bootstrap and before search; incremental FTS on task/event/project CRUD.
+- IPC: `global_search`, `global_search_reindex`, `global_search_index_status`.
+
+**Frontend**
+
+- `GlobalSearchDialog` (`Ctrl+K`): debounced query, entity filters, archived/trash toggles, snippet highlights, keyboard navigation.
+- Deep links from results via route query (`note`, `script`, `file`, `date`, `task`, `project`, `event`).
+
+**Not in 8A:** command palette, fuzzy command matching, advanced query syntax (`after:`/`ext:`), saved searches, document body indexing for files (Phase 8B).
+
+## [0.6.0] — 2026-12-29
+
+### Phase 6A — Local file library & archive metadata
+
+**Rust / SQLite**
+
+- Migration `006_files`: extended `files` columns, `files_fts`, junction tables `file_notes` / `file_tasks` / `file_sql_scripts`.
+- `features/files` domain + `ipc/files.rs` (folders, import directory, duplicate policy, trash, export, reference refresh, open/reveal).
+
+**Frontend**
+
+- `FilesWorkspaceView`: sidebar filters (all, favorites, archive, trash, folders), list/grid, detail metadata, import options (managed/referenced, link `.md`/`.sql`).
+- Pinia `filesStore`, typed `filesApi`; reuses global tags from notes API.
+
+**Not in 6A:** document preview, storage dashboard, cross-module link UI (Phase 6B).
+
+## [0.5.0] — 2026-12-29
+
+### Phase 5A — SQL Script Manager (library + editor)
+
+**Rust / SQLite**
+
+- Migration `005_sql`: `sql_scripts` metadata columns, indexes, FTS5 `sql_scripts_fts`.
+- `features/sql` domain + `ipc/sql.rs` (folders, CRUD, trash, tags, search, import/export, index sync on boot).
+
+**Frontend**
+
+- `SqlWorkspaceView`: sidebar (folders, dialect filter, tags), script list with FTS search, multi-tab editor.
+- CodeMirror 6 SQL editor with dialect highlighting; metadata (title, description, dialect, DB version); ~1 s auto-save.
+- Import/export `.sql` via dialog; local credential hint banner (no network).
+
+**Not in 5A:** version history, diff, templates, daily archive, notes/tasks integration, dashboard SQL widgets (Phase 5B).
+
 ## [0.4.0] — 2026-12-29
 
 ### Phase 4A — Tasks, Kanban, projects, dashboard

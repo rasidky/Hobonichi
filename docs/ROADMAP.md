@@ -52,18 +52,77 @@ tags: [hobonichi, roadmap]
 - [x] Dashboard task widgets (today / overdue / upcoming / completed today / project progress)
 - [x] MyHobonichi branding + stationery palette
 
-**Next:** Phase 4B (recurring tasks + reminders) after you verify 4A on Windows.
+## Phase 4B — Recurring tasks & reminders (done)
 
-## Phase 4B — Recurring tasks & reminders (planned)
+- [x] Recurrence JSON on parent tasks; roll `due_at` on complete
+- [x] Reminder lead minutes + `reminder_fired_for_due` dedupe
+- [x] IPC poll + `tauri-plugin-notification` from app shell
+- Migration `009_tasks_recurring`, `tasks_poll_reminders`, Task detail UI
 
-## Phase 5 — SQL script library
+**Next:** Verify 6B on Windows before 7B / 8B (5B when convenient).
 
-- CodeMirror 6, dialects Oracle/MySQL/Postgres
-- Version history, clipboard, import/export `.sql`
+## Phase 5A — SQL script library (done)
 
-## Phase 6 — File vault
+- [x] CRUD scripts; bodies in `sql/<uuid>.sql`, metadata + FTS in SQLite
+- [x] Folders (`sql_categories`), tags (`tag_links`, entity `sql_script`), favorites, trash
+- [x] CodeMirror 6 SQL editor; dialects oracle/mysql/postgres/sqlite/mssql/generic
+- [x] Search (FTS5), import/export `.sql`, auto-save, multi-tab editor
+- **Not in 5A:** version history, diff, templates, daily archive, cross-feature links, dashboard (→ **Phase 5B**)
 
-- Register attachments, open with OS default app
+## Phase 5B — SQL polish (done)
+
+- [x] Version snapshots on save; list/restore; line diff vs current in editor
+- [x] SQL templates (starter pack + user CRUD); create script from template with `{{date}}`
+- [x] Daily archive (`archived_at` for scripts updated on client local date); archive mode in sidebar
+- [x] Links to notes and tasks (`sql_script_notes`, `sql_script_tasks`)
+- [x] IPC `dashboard_sql_stats`; dashboard SQL card (counts, recent, dialect breakdown)
+- Migration `010_sql_polish.sql`
+
+## Phase 6A — Local file library (done)
+
+- [x] Import files and recursive directories; managed (`attachments/`) or referenced paths
+- [x] Folders/collections (`file_categories`), tags (`tag_links`, entity `file`), favorites, trash
+- [x] Metadata, archive/reporting dates, project link, SHA-256 duplicate policy (`skip` / `keep_both` / `link`)
+- [x] FTS5 search on names/descriptions; refresh broken references on boot
+- [x] Export single/bulk; open with default app / reveal in Explorer (`tauri-plugin-opener`)
+- [x] Optional import hooks: link `.md` → Notes, `.sql` → SQL scripts
+- [x] Rust: `features/files`, `ipc/files.rs`, migration `006_files`; Pinia `filesStore`, `FilesWorkspaceView`
+- **Not in 6A:** in-app preview (PDF/Excel/image), storage monitoring, dashboard file widgets, rich cross-module linking UI (→ **Phase 6B**)
+
+## Phase 7A — Calendar, journal, Today (done)
+
+- [x] Calendar workspace (month / week / day / agenda), categories, CRUD events, basic recurrence JSON
+- [x] Task overlays on calendar (due/start), open task, create task for date
+- [x] Daily journal — one entry per date, markdown on disk, templates, FTS, favorites
+- [x] Today workspace route `/today` (events, tasks, journal shortcut)
+- [x] Migration `007_calendar_journal`, IPC + Pinia stores
+- **Not in 7A:** activity timeline, weekly/monthly reviews, habits/mood, ICS, native reminders, dashboard deep integration (→ **Phase 7B**)
+
+## Phase 8A — Global search (done)
+
+- Federated FTS5 across notes, SQL, files, journal, tasks, calendar events, projects; merge ranking in Rust.
+- Overlay search (`Ctrl+K`), filters, recent queries; `global_search_reindex` for rebuild.
+- **Not in 8A:** command palette, fuzzy actions, full query grammar, saved searches (→ **Phase 8B**).
+
+## Phase 8B — Command palette & search polish (planned)
+
+- Command palette, quick actions, advanced syntax, saved searches, optional file-content indexing, benchmarks.
+
+## Phase 7B — Planner polish (done)
+
+- [x] Habits + daily logs; mood (1–5) per date; migration `011_planner_polish.sql`
+- [x] Activity timeline (notes, tasks, journal, events, files, SQL) via `planner_activity_timeline`
+- [x] Weekly/monthly review journal via system templates + `planner_create_review_journal`
+- [x] ICS import/export (`features/calendar/ics.rs`); `calendar_poll_reminders` + `calendar_reminder_fires`
+- [x] Today workspace + dashboard planner card (`dashboard_planner_stats`)
+
+## Phase 6B — File previews & polish (done)
+
+- [x] In-app preview pane (image, PDF, text; spreadsheet/other fallback messages)
+- [x] IPC `files_preview` (size-capped base64 for binary, text read for sources)
+- [x] Link pickers for notes, tasks, SQL scripts (`file_*` junction tables)
+- [x] IPC `dashboard_file_stats` (counts, managed bytes, attachments folder scan, recent, top extensions)
+- [x] Dashboard file library card
 
 ## Phase 7 — Journal, calendar, backup & polish
 
@@ -71,4 +130,4 @@ tags: [hobonichi, roadmap]
 
 ---
 
-**Next:** Verify Phase 4A, then approve Phase 4B (recurrence + notifications).
+**Next:** Verify Phase 7B on Windows (`npm run build`, `cargo test`), then approve Phase 8B.

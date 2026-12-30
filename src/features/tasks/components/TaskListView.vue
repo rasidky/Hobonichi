@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Bell, Repeat } from "@lucide/vue";
 import type { TaskSummary } from "@/shared/types/tasks";
 import { formatDue, priorityClass, priorityLabel, statusLabel } from "@/features/tasks/utils/taskFormat";
 
@@ -25,7 +26,15 @@ const emit = defineEmits<{
       @contextmenu.prevent="emit('contextmenu', task.id, $event)"
     >
       <span class="w-24 shrink-0 text-xs text-zinc-500">{{ statusLabel(task.status) }}</span>
-      <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ task.title }}</span>
+      <span class="flex min-w-0 flex-1 items-center gap-1.5 truncate text-sm font-medium">
+        <Repeat v-if="task.recurrenceRule" class="size-3 shrink-0 text-brand-sage" title="Recurring" />
+        <Bell
+          v-if="task.reminderMinutes != null"
+          class="size-3 shrink-0 text-amber-600"
+          title="Reminder"
+        />
+        <span class="truncate">{{ task.title }}</span>
+      </span>
       <span class="hidden w-16 shrink-0 text-xs sm:block" :class="priorityClass(task.priority)">
         {{ priorityLabel(task.priority) }}
       </span>

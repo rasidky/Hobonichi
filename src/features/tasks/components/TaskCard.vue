@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GripVertical } from "@lucide/vue";
+import { Bell, GripVertical, Repeat } from "@lucide/vue";
 import type { TaskSummary } from "@/shared/types/tasks";
 import { formatDue, priorityClass, priorityLabel } from "@/features/tasks/utils/taskFormat";
 
@@ -40,6 +40,18 @@ const emit = defineEmits<{
           <span v-if="task.priority > 0" :class="priorityClass(task.priority)">
             {{ priorityLabel(task.priority) }}
           </span>
+          <Repeat
+            v-if="task.recurrenceRule"
+            class="size-3 text-brand-sage"
+            aria-label="Recurring"
+            title="Recurring"
+          />
+          <Bell
+            v-if="task.reminderMinutes != null"
+            class="size-3 text-amber-600"
+            aria-label="Reminder set"
+            title="Reminder set"
+          />
           <span v-if="task.dueAt" class="text-zinc-500">{{ formatDue(task.dueAt) }}</span>
           <span
             v-if="task.subtaskTotal > 0"

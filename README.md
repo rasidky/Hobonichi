@@ -1,6 +1,6 @@
 # MyHobonichi
 
-**Your Daily Workspace** — offline-first personal productivity desktop app (notes, tasks, SQL scripts, files, journal). **Phase 1–3** deliver notes; **Phase 4A** adds task management, Kanban, projects, and live task widgets on the dashboard.
+**Your Daily Workspace** — offline-first personal productivity desktop app (notes, tasks, SQL scripts, files, journal). **Phase 1–3** deliver notes; **Phase 4A** adds tasks/Kanban; **Phase 5A** adds the SQL Script Manager (editor + library, no query execution); **Phase 6A** adds a local file library (managed copies or external references, no in-app preview yet).
 
 **Stack:** Tauri 2 · Rust · Vue 3 · Vite · TypeScript · Pinia · Vue Router · Tailwind CSS 4 · SQLite.
 
@@ -61,9 +61,26 @@ Run from the project root (`E:\Workshops\Hobonichi`):
 8. **Search (FTS5):** type in the search box; results show highlighted excerpts. Try `-` and `"` to confirm no SQL/FTS errors.
 9. **External change:** with the app open on a note, edit `notes\<uuid>.md` in another editor; reload the note (re-select it) → banner says the file changed on disk; then change it while the app has unsaved edits and try to save → conflict banner with **Load disk version** / **Overwrite with my edits**.
 10. **Import / export:** import a `.md` file through the folder button → appears in the list; export a note and a list to a folder → files written with sanitized names.
-11. **Phase 1/2 regressions:** `get_foundation_status` still works (Dashboard collapsible + Settings), theme toggle, sidebar collapse, window restore, `Ctrl+1…7` navigation.
+11. **Global search (Phase 8A):** `Ctrl+K` → search across notes, tasks, SQL, files, journal, events, projects; filters and Enter navigation to the right workspace.
+12. **Phase 1/2 regressions:** `get_foundation_status` still works (Dashboard collapsible + Settings), theme toggle, sidebar collapse, window restore, `Ctrl+1…7` navigation.
 
 Set `RUST_LOG=hobonichi=debug` before `npm run tauri dev` for migration/workspace logs.
+
+## Verify Phase 6A (checklist)
+
+1. **Build:** `npm run build` and `cd src-tauri && cargo test` on Windows.
+2. **Migration:** Settings or Dashboard foundation status lists `006_files`.
+3. **Import managed:** Files → import one or more files as **managed** → copies appear under `workspace/attachments/`; source files on disk unchanged.
+4. **Import referenced:** import as **referenced** → metadata only; trash/purge does not delete the original path.
+5. **Duplicates:** import the same file twice with policy **skip**, **keep both**, and **link**.
+6. **Archive date:** set archive date on import or in the detail panel; filter **Archive** in the sidebar.
+7. **Folders / tags / trash:** create a collection, assign tags, favorite, move to trash, restore, purge (managed copy gone after purge).
+8. **Search:** FTS finds display name / description; trash excluded from default views.
+9. **Open / reveal:** opens the default app; reveal shows Explorer with the file selected.
+10. **Optional links:** import `.md` or `.sql` with link checkboxes (creates note/SQL script + junction row when applicable).
+11. **Regressions:** Notes, Tasks, SQL workspaces still load; `get_foundation_status` unchanged.
+
+Preview pane and dashboard file counts are **Phase 6B**.
 
 ## Project layout
 

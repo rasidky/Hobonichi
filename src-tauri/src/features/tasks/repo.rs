@@ -12,7 +12,8 @@ use crate::features::tasks::models::{
 };
 
 const TASK_COLS: &str = "t.id, t.title, t.status, t.priority, t.project_id, t.start_at, t.due_at, \
-    t.completed_at, t.parent_id, t.sort_order, t.created_at, t.updated_at, t.archived_at, t.deleted_at";
+    t.completed_at, t.parent_id, t.sort_order, t.created_at, t.updated_at, t.archived_at, t.deleted_at, \
+    t.recurrence_rule, t.reminder_minutes";
 
 pub fn now_iso() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
@@ -35,6 +36,9 @@ pub struct TaskRow {
     pub updated_at: String,
     pub archived_at: Option<String>,
     pub deleted_at: Option<String>,
+    pub recurrence_rule: Option<String>,
+    pub reminder_minutes: Option<i64>,
+    pub reminder_fired_for_due: Option<String>,
 }
 
 pub fn with_tx<T>(
@@ -63,6 +67,9 @@ fn row_to_task(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
         updated_at: row.get(11)?,
         archived_at: row.get(12)?,
         deleted_at: row.get(13)?,
+        recurrence_rule: row.get(14)?,
+        reminder_minutes: row.get(15)?,
+        reminder_fired_for_due: None,
         description: String::new(),
     })
 }
@@ -84,6 +91,9 @@ fn row_to_task_full(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
         updated_at: row.get(12)?,
         archived_at: row.get(13)?,
         deleted_at: row.get(14)?,
+        recurrence_rule: row.get(15)?,
+        reminder_minutes: row.get(16)?,
+        reminder_fired_for_due: row.get(17)?,
     })
 }
 
@@ -118,6 +128,8 @@ pub fn task_to_summary(conn: &Connection, row: &TaskRow, tags: Vec<Tag>) -> AppR
         updated_at: row.updated_at.clone(),
         archived_at: row.archived_at.clone(),
         deleted_at: row.deleted_at.clone(),
+        recurrence_rule: row.recurrence_rule.clone(),
+        reminder_minutes: row.reminder_minutes,
         subtask_total,
         subtask_done,
         tags,
@@ -453,7 +465,8 @@ pub fn get_task(conn: &Connection, id: &str) -> AppResult<Option<TaskRow>> {
     let row = conn
         .query_row(
             "SELECT id, title, description, status, priority, project_id, start_at, due_at,
-                    completed_at, parent_id, sort_order, created_at, updated_at, archived_at, deleted_at
+                    completed_at, parent_id, sort_order, created_at, updated_at, archived_at, deleted_at,
+                    recurrence_rule, reminder_minutes, reminder_fired_for_due
              FROM tasks WHERE id = ?1",
             [id],
             row_to_task_full,
@@ -614,9 +627,10 @@ pub fn insert_task(
     conn.execute(
         "INSERT INTO tasks (
             id, title, description, status, priority, project_id, start_at, due_at,
-            completed_at, parent_id, board_column, sort_order, created_at, updated_at, archived_at, deleted_at
+            completed_at, parent_id, board_column, sort_order, created_at, updated_at, archived_at, deleted_at,
+            recurrence_rule, reminder_minutes, reminder_fired_for_due
          ) VALUES (
-            ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?4, ?11, ?12, ?13, ?14, ?15
+            ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?4, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18
          )",
         params![
             row.id,
@@ -634,6 +648,9 @@ pub fn insert_task(
             row.updated_at,
             row.archived_at,
             row.deleted_at,
+            row.recurrence_rule,
+            row.reminder_minutes,
+            row.reminder_fired_for_due,
         ],
     )?;
     Ok(())
@@ -644,7 +661,8 @@ pub fn update_task_row(conn: &Connection, row: &TaskRow) -> AppResult<()> {
         "UPDATE tasks SET
             title = ?2, description = ?3, status = ?4, priority = ?5, project_id = ?6,
             start_at = ?7, due_at = ?8, completed_at = ?9, board_column = ?4,
-            sort_order = ?10, updated_at = ?11, archived_at = ?12
+            sort_order = ?10, updated_at = ?11, archived_at = ?12,
+            recurrence_rule = ?13, reminder_minutes = ?14, reminder_fired_for_due = ?15
          WHERE id = ?1 AND deleted_at IS NULL",
         params![
             row.id,
@@ -659,6 +677,9 @@ pub fn update_task_row(conn: &Connection, row: &TaskRow) -> AppResult<()> {
             row.sort_order,
             row.updated_at,
             row.archived_at,
+            row.recurrence_rule,
+            row.reminder_minutes,
+            row.reminder_fired_for_due,
         ],
     )?;
     if n == 0 {
@@ -745,6 +766,31 @@ pub fn note_exists_active(conn: &Connection, note_id: &str) -> AppResult<bool> {
         |row| row.get(0),
     )?;
     Ok(count > 0)
+}
+
+pub fn list_reminder_candidates(conn: &Connection) -> AppResult<Vec<TaskRow>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, title, description, status, priority, project_id, start_at, due_at,
+                completed_at, parent_id, sort_order, created_at, updated_at, archived_at, deleted_at,
+                recurrence_rule, reminder_minutes, reminder_fired_for_due
+         FROM tasks
+         WHERE reminder_minutes IS NOT NULL
+           AND due_at IS NOT NULL
+           AND deleted_at IS NULL
+           AND archived_at IS NULL
+           AND parent_id IS NULL
+           AND status != ?1",
+    )?;
+    let rows = stmt.query_map([STATUS_DONE], row_to_task_full)?;
+    rows.collect::<rusqlite::Result<Vec<_>>>()?
+}
+
+pub fn set_reminder_fired(conn: &Connection, task_id: &str, due_at: &str) -> AppResult<()> {
+    conn.execute(
+        "UPDATE tasks SET reminder_fired_for_due = ?2, updated_at = ?3 WHERE id = ?1",
+        params![task_id, due_at, now_iso()],
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

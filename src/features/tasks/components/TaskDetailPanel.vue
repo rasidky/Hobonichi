@@ -4,6 +4,13 @@ import { useRouter } from "vue-router";
 import { ExternalLink, Link2, Plus, Trash2 } from "@lucide/vue";
 import type { ProjectSummary, TaskDetail } from "@/shared/types/tasks";
 import { TASK_PRIORITIES, TASK_STATUSES } from "@/shared/types/tasks";
+import {
+  TASK_REMINDER_OPTIONS,
+  recurrencePresetFromRule,
+  recurrenceRuleFromPreset,
+  type TaskRecurrencePreset,
+} from "@/features/tasks/utils/recurrence";
+import { Bell, Repeat } from "@lucide/vue";
 import type { Tag } from "@/shared/types/notes";
 import HiButton from "@/shared/ui/HiButton.vue";
 import HiInput from "@/shared/ui/HiInput.vue";
@@ -28,6 +35,8 @@ const emit = defineEmits<{
     projectId: string | null;
     startAt: string | null;
     dueAt: string | null;
+    recurrenceRule: string | null;
+    reminderMinutes: number | null;
   }];
   duplicate: [];
   archive: [];
@@ -50,6 +59,8 @@ const draft = reactive({
   projectId: null as string | null,
   startAt: "",
   dueAt: "",
+  recurrencePreset: "none" as TaskRecurrencePreset,
+  reminderMinutes: null as number | null,
 });
 
 watch(
@@ -63,6 +74,8 @@ watch(
     draft.projectId = d.task.projectId;
     draft.startAt = d.task.startAt?.slice(0, 16) ?? "";
     draft.dueAt = d.task.dueAt?.slice(0, 16) ?? "";
+    draft.recurrencePreset = recurrencePresetFromRule(d.task.recurrenceRule);
+    draft.reminderMinutes = d.task.reminderMinutes;
   },
   { immediate: true },
 );
@@ -84,6 +97,8 @@ function save() {
     projectId: draft.projectId,
     startAt: isoOrNull(draft.startAt),
     dueAt: isoOrNull(draft.dueAt),
+    recurrenceRule: recurrenceRuleFromPreset(draft.recurrencePreset),
+    reminderMinutes: draft.reminderMinutes,
   });
 }
 
@@ -191,6 +206,47 @@ function toggleTag(tagId: string) {
           class="mt-1 w-full rounded-md border border-zinc-200 px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
           :disabled="readOnly"
         />
+      </label>
+      <label class="text-xs text-zinc-500">
+        <span class="inline-flex items-center gap-1">
+          <Repeat class="size-3" aria-hidden="true" />
+          Repeats
+        </span>
+        <select
+          v-model="draft.recurrencePreset"
+          class="mt-1 w-full rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          :disabled="readOnly"
+        >
+          <option value="none">Does not repeat</option>
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
+        </select>
+      </label>
+      <label class="text-xs text-zinc-500">
+        <span class="inline-flex items-center gap-1">
+          <Bell class="size-3" aria-hidden="true" />
+          Reminder
+        </span>
+        <select
+          :value="draft.reminderMinutes === null ? '' : String(draft.reminderMinutes)"
+          class="mt-1 w-full rounded-md border border-zinc-200 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          :disabled="readOnly || !draft.dueAt"
+          @change="
+            draft.reminderMinutes =
+              ($event.target as HTMLSelectElement).value === ''
+                ? null
+                : Number(($event.target as HTMLSelectElement).value)
+          "
+        >
+          <option
+            v-for="opt in TASK_REMINDER_OPTIONS"
+            :key="String(opt.value)"
+            :value="opt.value === null ? '' : String(opt.value)"
+          >
+            {{ opt.label }}
+          </option>
+        </select>
       </label>
     </div>
 

@@ -1,9 +1,13 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import DashboardView from "@/features/dashboard/views/DashboardView.vue";
-import FeaturePlaceholderView from "@/features/shared/views/FeaturePlaceholderView.vue";
 import SettingsView from "@/features/settings/views/SettingsView.vue";
 import NotesWorkspaceView from "@/features/notes/views/NotesWorkspaceView.vue";
 import TasksWorkspaceView from "@/features/tasks/views/TasksWorkspaceView.vue";
+import SqlWorkspaceView from "@/features/sql/views/SqlWorkspaceView.vue";
+import FilesWorkspaceView from "@/features/files/views/FilesWorkspaceView.vue";
+import CalendarWorkspaceView from "@/features/calendar/views/CalendarWorkspaceView.vue";
+import JournalWorkspaceView from "@/features/journal/views/JournalWorkspaceView.vue";
+import TodayWorkspaceView from "@/features/planner/views/TodayWorkspaceView.vue";
 
 const placeholderRoutes: RouteRecordRaw[] = [
   {
@@ -21,30 +25,32 @@ const placeholderRoutes: RouteRecordRaw[] = [
   {
     path: "/sql-scripts",
     name: "sql-scripts",
-    component: FeaturePlaceholderView,
+    component: SqlWorkspaceView,
     meta: { title: "SQL Scripts" },
-    props: { featureName: "SQL Scripts", phaseLabel: "Phase 5" },
   },
   {
     path: "/files",
     name: "files",
-    component: FeaturePlaceholderView,
+    component: FilesWorkspaceView,
     meta: { title: "Files" },
-    props: { featureName: "Files", phaseLabel: "Phase 6" },
   },
   {
     path: "/calendar",
     name: "calendar",
-    component: FeaturePlaceholderView,
+    component: CalendarWorkspaceView,
     meta: { title: "Calendar" },
-    props: { featureName: "Calendar", phaseLabel: "Phase 7" },
   },
   {
     path: "/journal",
     name: "journal",
-    component: FeaturePlaceholderView,
+    component: JournalWorkspaceView,
     meta: { title: "Daily Journal" },
-    props: { featureName: "Daily Journal", phaseLabel: "Phase 7" },
+  },
+  {
+    path: "/today",
+    name: "today",
+    component: TodayWorkspaceView,
+    meta: { title: "Today" },
   },
 ];
 

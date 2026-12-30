@@ -24,6 +24,14 @@ SQL files live in `src-tauri/migrations/`. Rust embeds them at compile time (`in
 | `001_foundation` | `001_foundation.sql` | `schema_migrations`, `workspace_settings` |
 | `002_core_schema` | `002_core_schema.sql` | Entity tables (notes, tasks, SQL, files, journal) — schema only |
 | `003_notes` | `003_notes.sql` | Notes Phase 3 columns + indexes (`is_favorite`, `content_hash`, `excerpt`) |
+| `004_tasks` | `004_tasks.sql` | Projects, task columns, `task_notes` |
+| `005_sql` | `005_sql.sql` | SQL scripts metadata + `sql_scripts_fts` |
+| `006_files` | `006_files.sql` | File vault columns, `files_fts`, link tables |
+| `007_calendar_journal` | `007_calendar_journal.sql` | Calendar events, journal metadata/templates, `journal_entries_fts` |
+| `008_search` | `008_search.sql` | `tasks_fts`, `calendar_events_fts`, `projects_fts`, `search_index_state` |
+| `009_tasks_recurring` | `009_tasks_recurring.sql` | Task recurrence + reminder columns on `tasks` |
+| `010_sql_polish` | `010_sql_polish.sql` | SQL versions, templates, archive reports, script–note/task links |
+| `011_planner_polish` | `011_planner_polish.sql` | Habits, habit logs, mood entries, calendar reminder fire ledger |
 
 Ledger table:
 
@@ -98,15 +106,46 @@ CREATE TABLE notes (
 - Query safety: user input is turned into quoted prefix terms (`"word"*`) — FTS operators typed by the user are never interpreted (ADR-008).
 - Ranking: `bm25(notes_fts)`; snippet: `snippet(notes_fts, -1, char(1), char(2), '…', 16)`; limit 100.
 
-## Other entity tables (schema only — later phases)
+## SQL scripts (Phase 5A)
 
-- **tasks** — status, priority, due dates, subtasks (`parent_id`)
-- **sql_scripts** / **sql_script_versions**
-- **files** — vault metadata
+- Bodies: `workspace/sql/<uuid>.sql` (LF UTF-8, atomic writes); `sql_scripts.file_path`, `content_hash`, `description`, `dialect`, `db_version`, favorites/trash/archive mirrors notes.
+- Folders: `sql_categories` (nested `parent_id`); exposed as `folder_id` on scripts.
+- Tags: `tag_links` with `entity_type = 'sql_script'`.
+- FTS: `sql_scripts_fts` (title, description, body); startup sync via `features/sql/service::sync_index_if_needed`.
+- **sql_script_versions** (Phase 5B / `010_sql_polish.sql`) — snapshot before save when title, description, dialect, `db_version`, body, or hash changes; stores metadata + body + `content_hash`; list capped at 50; restore overwrites current script (new version of prior state).
+- **sql_templates** — named `body_template`, dialect, optional `db_version`; `is_system` for seeded starters; soft-delete via `deleted_at`.
+- **sql_archive_daily_reports** — one row per `archive_date` (client local `YYYY-MM-DD`) with `script_count` after daily archive.
+- **sql_script_notes** / **sql_script_tasks** — many-to-many links to notes and tasks.
+
+## Files (Phase 6A)
+
+Managed copies live under `workspace/attachments/<uuid>.<ext>`; referenced rows store an absolute `file_path` on disk plus `ref_status` when the target is missing. SQLite holds metadata, SHA-256 `content_hash`, FTS, and relations — not document bodies for search beyond names/descriptions.
+
+- Folders: existing `file_categories` table (`category_id` on `files`; API exposes `folder_id`).
+- Tags: `tag_links` with `entity_type = 'file'`.
+- FTS: `files_fts` (`display_name`, `original_filename`, `description`); startup sync via `features/files/service::sync_index_if_needed`.
+- Archive: `archive_date` / `reporting_date` (logical archive, not filesystem mtime).
+- Trash: `deleted_at`; purge removes managed bytes only (referenced originals are never deleted by the app).
+- Links: `file_notes`, `file_tasks`, `file_sql_scripts` (import may optionally create note/SQL links for `.md` / `.sql`; Phase 6B UI link/unlink via IPC).
+- Preview: no extra tables; `files_preview` reads bytes from resolved `absolute_path` (managed under `attachments/` or referenced path).
+- Dashboard: `dashboard_file_stats` aggregates from `files` + recursive size of `workspace/attachments/`.
+
+## Planner (Phase 7B)
+
+- **habits** — named trackers with `sort_order`, optional `archived_at`.
+- **habit_logs** — `(habit_id, log_date)` completion flag per local day.
+- **mood_entries** — one row per `entry_date`, `mood` 1–5, optional note text.
+- **calendar_reminder_fires** — dedupe ledger for native event reminders per occurrence and lead time.
+
+Activity timeline and dashboard planner stats read from existing entity `updated_at` columns plus the tables above; no separate timeline table.
+
+## Other entity tables
+
+- **tasks** — Phase 4A (see migration `004_tasks.sql`)
 - **journal_entries** — daily journal by `entry_date`
-- **activity_log** — audit trail (future)
+- **activity_log** — federated audit rows (also used in timeline queries)
 
-See `src-tauri/migrations/002_core_schema.sql` and `003_notes.sql` for the canonical DDL.
+See `src-tauri/migrations/` (`002` core through `011_planner_polish`) for canonical DDL.
 
 ## Keys and time
 

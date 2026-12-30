@@ -21,6 +21,34 @@ const MIGRATION_SCRIPTS: &[(&str, &str)] = &[
         "004_tasks",
         include_str!("../../migrations/004_tasks.sql"),
     ),
+    (
+        "005_sql",
+        include_str!("../../migrations/005_sql.sql"),
+    ),
+    (
+        "006_files",
+        include_str!("../../migrations/006_files.sql"),
+    ),
+    (
+        "007_calendar_journal",
+        include_str!("../../migrations/007_calendar_journal.sql"),
+    ),
+    (
+        "008_search",
+        include_str!("../../migrations/008_search.sql"),
+    ),
+    (
+        "009_tasks_recurring",
+        include_str!("../../migrations/009_tasks_recurring.sql"),
+    ),
+    (
+        "010_sql_polish",
+        include_str!("../../migrations/010_sql_polish.sql"),
+    ),
+    (
+        "011_planner_polish",
+        include_str!("../../migrations/011_planner_polish.sql"),
+    ),
 ];
 
 pub fn run_pending(conn: &Connection) -> AppResult<Vec<String>> {

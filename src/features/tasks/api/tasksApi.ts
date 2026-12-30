@@ -5,6 +5,7 @@ import type {
   ProjectSummary,
   SubtaskSummary,
   TaskDetail,
+  TaskReminderNotice,
   TaskSummary,
 } from "@/shared/types/tasks";
 import type { Tag } from "@/shared/types/notes";
@@ -65,6 +66,8 @@ export const tasksApi = {
     startAt?: string | null;
     dueAt?: string | null;
     parentId?: string | null;
+    recurrenceRule?: string | null;
+    reminderMinutes?: number | null;
     tagIds?: string[];
   }) {
     return invoke<TaskDetail>("tasks_create", { input });
@@ -78,8 +81,15 @@ export const tasksApi = {
     projectId?: string | null;
     startAt?: string | null;
     dueAt?: string | null;
+    recurrenceRule?: string | null;
+    reminderMinutes?: number | null;
   }) {
     return invoke<TaskDetail>("tasks_update", { input });
+  },
+  pollReminders(nowIso = new Date().toISOString()) {
+    return invoke<TaskReminderNotice[]>("tasks_poll_reminders", {
+      input: { nowIso },
+    });
   },
   createSubtask(parentId: string, title: string) {
     return invoke<SubtaskSummary>("tasks_create_subtask", {

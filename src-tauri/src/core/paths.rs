@@ -8,6 +8,7 @@ pub const DB_FILE: &str = "hobonichi.db";
 pub const NOTES_DIR: &str = "notes";
 pub const ATTACHMENTS_DIR: &str = "attachments";
 pub const SQL_DIR: &str = "sql";
+pub const JOURNAL_DIR: &str = "journal";
 pub const BACKUPS_DIR: &str = "backups";
 
 #[derive(Debug, Clone)]
@@ -18,6 +19,7 @@ pub struct WorkspacePaths {
     pub notes: PathBuf,
     pub attachments: PathBuf,
     pub sql: PathBuf,
+    pub journal: PathBuf,
     pub backups: PathBuf,
 }
 
@@ -29,6 +31,7 @@ impl WorkspacePaths {
             notes: root.join(NOTES_DIR),
             attachments: root.join(ATTACHMENTS_DIR),
             sql: root.join(SQL_DIR),
+            journal: root.join(JOURNAL_DIR),
             backups: root.join(META_DIR).join(BACKUPS_DIR),
             root,
         }
@@ -41,6 +44,7 @@ impl WorkspacePaths {
             &self.notes,
             &self.attachments,
             &self.sql,
+            &self.journal,
             &self.backups,
         ] {
             std::fs::create_dir_all(dir)?;

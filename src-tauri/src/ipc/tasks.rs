@@ -271,6 +271,18 @@ pub fn tasks_list_for_note(
 }
 
 #[tauri::command]
+pub fn tasks_poll_reminders(
+    state: State<'_, AppState>,
+    input: PollTaskRemindersInput,
+) -> Result<Vec<TaskReminderNotice>, CommandError> {
+    state
+        .workspace
+        .database
+        .with_conn(|conn| service::poll_task_reminders(conn, input))
+        .map_err(CommandError::from)
+}
+
+#[tauri::command]
 pub fn dashboard_task_stats(
     state: State<'_, AppState>,
     client_local_date: String,

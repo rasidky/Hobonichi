@@ -4,7 +4,7 @@ tags: [hobonichi, architecture]
 
 # Architecture
 
-Hobonichi is an offline-first personal productivity desktop app. Covers **Phase 1 (foundation)**, **Phase 2 (application shell)** and **Phase 3 (notes vertical slice)**.
+Hobonichi is an offline-first personal productivity desktop app. Covers **Phase 1–2 (foundation + shell)**, **Phase 3 (notes)**, **Phase 4A (tasks)**, **Phase 5A (SQL scripts)**, and **Phase 6A (file library metadata)**.
 
 ## Layers
 
@@ -121,6 +121,17 @@ FTS5 virtual table `notes_fts(note_id UNINDEXED, title, body)` (`porter unicode6
 
 File pickers come from `@tauri-apps/plugin-dialog` (`open`/`save`). The chosen absolute paths are passed to Rust: `notes_import` copies `.md` files into `notes/` as new UUID notes (title from the first `# H1`, else file stem); `notes_export` writes to a chosen file path; `notes_export_many` writes into a chosen folder with sanitized, unique file names. Failures are collected per file (`ImportResult.failed` / `ExportResult.failed`) instead of aborting the batch.
 
+## Files workspace (Phase 6A)
+
+`FilesWorkspaceView` mirrors the notes/sql three-panel pattern: filter sidebar (all, favorites, archive by `archive_date`, trash, nested `file_categories`) · searchable list/grid · metadata detail (tags, dates, storage mode, broken-reference warning).
+
+- **Import:** dialog or drag-drop passes absolute paths to `files_import` / `files_import_directory`. **Managed** mode copies into `attachments/` (SHA-256, size cap); **referenced** stores the external path. Duplicate policy: skip, keep both, or link to an existing hash match. Source paths are never deleted by the app.
+- **Search:** FTS5 on `files_fts`; same quoted-prefix query builder as notes/sql.
+- **Lifecycle:** soft trash (`deleted_at`), restore, purge (managed bytes only). Export copies out via dialog-selected paths.
+- **OS integration:** `files_open` / `files_reveal` via `tauri-plugin-opener` after path validation (no traversal, symlink checks on import).
+
+Phase 6B adds in-app preview (`files_preview`), cross-module link pickers, and `dashboard_file_stats`.
+
 ## Workspace on disk
 
 Default root:
@@ -162,6 +173,23 @@ The **Git repository** holds source code only. User data lives under the workspa
 | `tags_list()` / `tags_create(input)` / `tags_delete(id)` | Tag CRUD |
 
 All note DTOs and inputs use `#[serde(rename_all = "camelCase")]`; frontend calls use the same camelCase keys.
+
+## Global search (Phase 8A)
+
+| Piece | Role |
+|-------|------|
+| `features/search/service.rs` | Parses light filters (`type:`, `tag:`, `project:`, `is:favorite`, `is:archived`), calls `sync_derived_indices`, merges module FTS queries, applies score boosts (title match + recency). |
+| `features/search/repo.rs` | Per-entity FTS SELECT + `merge_rank_hits`; `reindex_*_fts` and incremental `*_fts_upsert` / `*_fts_delete` for tasks, events, projects. |
+| `GlobalSearchDialog.vue` | Shell overlay (`uiStore.searchOpen`, `Ctrl+K`); debounced `global_search` IPC. |
+| `openSearchHit` | Routes with query params consumed by workspace views (`note`, `script`, `file`, `date`, `task`, `project`, `event`). |
+
+Existing FTS tables (`notes_fts`, `sql_scripts_fts`, `files_fts`, `journal_entries_fts`) stay authoritative for those domains; global search does not duplicate their content into a single mega-index.
+
+| Command | Purpose |
+|---------|---------|
+| `global_search(input)` | `GlobalSearchResult { hits, query, totalEstimate }` |
+| `global_search_reindex()` | Rebuild derived indices + tasks/events/projects FTS |
+| `global_search_index_status()` | Counts / last rebuild metadata |
 
 ## Window & layout persistence
 

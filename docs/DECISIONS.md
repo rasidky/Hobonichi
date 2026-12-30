@@ -6,6 +6,30 @@ tags: [hobonichi, adr]
 
 Format: short ADRs for Obsidian. Newest first.
 
+## ADR-014 — Federated FTS for global search
+
+**Status:** Accepted (2026-12-30)
+
+**Context:** Phase 8 needs one search UI across notes, tasks, SQL, files, journal, and calendar without re-indexing all body text into a new table or calling external search APIs.
+
+**Decision:** Keep module-owned FTS5 tables. Add `tasks_fts`, `calendar_events_fts`, and `projects_fts` in migration `008_search`. `global_search` runs bounded FTS queries per module, merges hits in Rust with BM25-based scores plus title/recency boosts, and relies on `build_fts_query` for safe prefix terms. Incremental upserts on CRUD; full rebuild via `global_search_reindex` and drift checks on bootstrap.
+
+**Consequences:** Ranking is deterministic but not a single SQL `UNION`; file *content* is not indexed globally in 8A (metadata FTS only). Command palette and richer query syntax are deferred to Phase 8B.
+
+---
+
+## ADR-013 — Managed vs referenced file storage
+
+**Status:** Accepted (2026-12-29)
+
+**Context:** Phase 6 must archive documents portably (workspace moves with the user) while still allowing links to large or shared files on disk.
+
+**Decision:** Each `files` row has `storage_mode`: **managed** copies bytes into `workspace/attachments/<uuid>.<ext>` with atomic copy; **referenced** stores only the user-chosen absolute path and `ref_status` when missing. Import never deletes the source file. Trashing/purging a referenced row removes metadata only, not the external file. Managed purge deletes the vault copy only.
+
+**Consequences:** Duplicates are detected by SHA-256 on import; referenced rows need `files_refresh_references` on boot. Open/reveal uses validated absolute paths and the opener plugin — no execution of macros or scripts inside the app.
+
+---
+
 ## ADR-012 — Native file pickers through `tauri-plugin-dialog`
 
 **Status:** Accepted (2026-12-29)

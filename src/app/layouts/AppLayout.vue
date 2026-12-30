@@ -8,10 +8,14 @@ import AppErrorBanner from "@/app/components/AppErrorBanner.vue";
 import GlobalSearchDialog from "@/app/components/GlobalSearchDialog.vue";
 import HiLoadingOverlay from "@/shared/ui/HiLoadingOverlay.vue";
 import { useKeyboardShortcuts } from "@/shared/composables/useKeyboardShortcuts";
+import { useCalendarReminders } from "@/features/calendar/composables/useCalendarReminders";
+import { useTaskReminders } from "@/features/tasks/composables/useTaskReminders";
 import { useUiStore } from "@/app/stores/ui";
 import { storeToRefs } from "pinia";
 
 useKeyboardShortcuts();
+useTaskReminders();
+useCalendarReminders();
 
 const route = useRoute();
 const ui = useUiStore();

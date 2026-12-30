@@ -84,6 +84,8 @@ pub struct TaskSummary {
     pub updated_at: String,
     pub archived_at: Option<String>,
     pub deleted_at: Option<String>,
+    pub recurrence_rule: Option<String>,
+    pub reminder_minutes: Option<i64>,
     pub subtask_total: i32,
     pub subtask_done: i32,
     pub tags: Vec<Tag>,
@@ -126,6 +128,8 @@ pub struct CreateTaskInput {
     pub start_at: Option<String>,
     pub due_at: Option<String>,
     pub parent_id: Option<String>,
+    pub recurrence_rule: Option<String>,
+    pub reminder_minutes: Option<i64>,
     #[serde(default)]
     pub tag_ids: Vec<String>,
 }
@@ -141,6 +145,22 @@ pub struct UpdateTaskInput {
     pub project_id: Option<String>,
     pub start_at: Option<String>,
     pub due_at: Option<String>,
+    pub recurrence_rule: Option<String>,
+    pub reminder_minutes: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskReminderNotice {
+    pub id: String,
+    pub title: String,
+    pub due_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PollTaskRemindersInput {
+    pub now_iso: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]

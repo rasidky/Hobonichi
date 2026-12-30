@@ -58,6 +58,8 @@ export interface TaskSummary {
   updatedAt: string;
   archivedAt: string | null;
   deletedAt: string | null;
+  recurrenceRule: string | null;
+  reminderMinutes: number | null;
   subtaskTotal: number;
   subtaskDone: number;
   tags: Tag[];
@@ -78,6 +80,12 @@ export interface ListTasksInput {
   sort?: TaskSort;
   clientLocalDate?: string | null;
   status?: TaskStatus | null;
+}
+
+export interface TaskReminderNotice {
+  id: string;
+  title: string;
+  dueAt: string;
 }
 
 export interface DashboardTaskStats {

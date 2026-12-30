@@ -170,6 +170,8 @@ export const useTasksStore = defineStore("tasks", () => {
     projectId: string | null;
     startAt: string | null;
     dueAt: string | null;
+    recurrenceRule: string | null;
+    reminderMinutes: number | null;
   }) {
     if (!detail.value) return;
     try {

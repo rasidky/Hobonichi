@@ -1,3 +1,4 @@
+use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime};
 use rusqlite::{params, Connection};
 use uuid::Uuid;
 
@@ -7,6 +8,8 @@ use crate::features::notes::models::CreateNoteInput;
 use crate::features::notes::repo as notes_repo;
 use crate::features::notes::service as notes_service;
 use crate::features::tasks::models::*;
+use crate::features::calendar::recurrence;
+use crate::features::search::repo as search_repo;
 use crate::features::tasks::repo::{self, TaskRow};
 
 const MAX_TITLE_LEN: usize = 300;
@@ -61,6 +64,103 @@ fn completion_timestamp(status: &str, existing: Option<&str>) -> Option<String> 
     }
 }
 
+fn normalize_recurrence(raw: Option<&str>) -> AppResult<Option<String>> {
+    let Some(trimmed) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    recurrence::parse_rule(trimmed)?;
+    Ok(Some(trimmed.to_string()))
+}
+
+fn normalize_reminder_minutes(minutes: Option<i64>, due_at: Option<&str>) -> AppResult<Option<i64>> {
+    match minutes {
+        None => Ok(None),
+        Some(m) if m < 0 || m > 10_080 => {
+            Err(AppError::validation("reminder must be between 1 and 10080 minutes (1 week)"))
+        }
+        Some(m) => {
+            if due_at.map(str::trim).is_none_or(|s| s.is_empty()) {
+                return Err(AppError::validation("reminder requires a due date"));
+            }
+            Ok(Some(m))
+        }
+    }
+}
+
+fn parse_naive_due(due: &str) -> AppResult<NaiveDateTime> {
+    if due.len() >= 19 && due.contains('T') {
+        NaiveDateTime::parse_from_str(&due[..19], "%Y-%m-%dT%H:%M:%S")
+            .map_err(|_| AppError::validation("invalid due datetime"))
+    } else {
+        NaiveDate::parse_from_str(&due[..10.min(due.len())], "%Y-%m-%d")
+            .map_err(|_| AppError::validation("invalid due date"))
+            .map(|d| d.and_hms_opt(0, 0, 0).expect("midnight"))
+    }
+}
+
+fn parse_poll_now(now_iso: &str) -> AppResult<NaiveDateTime> {
+    if let Ok(dt) = DateTime::parse_from_rfc3339(now_iso) {
+        return Ok(dt.naive_utc());
+    }
+    if now_iso.len() >= 19 {
+        if let Ok(dt) = NaiveDateTime::parse_from_str(&now_iso[..19], "%Y-%m-%dT%H:%M:%S") {
+            return Ok(dt);
+        }
+    }
+    Err(AppError::validation("nowIso must be an ISO timestamp"))
+}
+
+fn reminder_fire_at(due_at: &str, reminder_minutes: i64) -> AppResult<NaiveDateTime> {
+    let due = parse_naive_due(due_at)?;
+    Ok(due - Duration::minutes(reminder_minutes))
+}
+
+/// Mark done or roll a recurring task forward. Returns false when the task stays `done`.
+fn apply_completion(conn: &Connection, row: &mut TaskRow) -> AppResult<bool> {
+    let due = match row.due_at.as_deref() {
+        Some(d) => d,
+        None => {
+            row.completed_at = Some(
+                row.completed_at
+                    .clone()
+                    .unwrap_or_else(repo::now_iso),
+            );
+            return Ok(true);
+        }
+    };
+    let rule = match row.recurrence_rule.as_deref() {
+        Some(r) => r,
+        None => {
+            row.completed_at = Some(
+                row.completed_at
+                    .clone()
+                    .unwrap_or_else(repo::now_iso),
+            );
+            return Ok(true);
+        }
+    };
+    match recurrence::next_due_after_complete(due, rule)? {
+        Some(next_due) => {
+            row.due_at = Some(next_due);
+            row.status = STATUS_TODO.into();
+            row.completed_at = None;
+            row.reminder_fired_for_due = None;
+            row.updated_at = repo::now_iso();
+            repo::update_task_row(conn, row)?;
+            search_repo::task_fts_upsert(conn, &row.id)?;
+            Ok(false)
+        }
+        None => {
+            row.completed_at = Some(
+                row.completed_at
+                    .clone()
+                    .unwrap_or_else(repo::now_iso),
+            );
+            Ok(true)
+        }
+    }
+}
+
 fn validate_project_id(conn: &Connection, project_id: Option<&str>) -> AppResult<()> {
     if let Some(pid) = project_id {
         if repo::get_project(conn, pid)?.is_none() {
@@ -109,6 +209,7 @@ pub fn create_project(conn: &Connection, input: CreateProjectInput) -> AppResult
         &ts,
         &ts,
     )?;
+    search_repo::project_fts_upsert(conn, &id)?;
     repo::get_project(conn, &id)?.ok_or_else(|| AppError::msg("project insert failed"))
 }
 
@@ -138,6 +239,7 @@ pub fn update_project(conn: &Connection, input: UpdateProjectInput) -> AppResult
         &input.icon,
         &ts,
     )?;
+    search_repo::project_fts_upsert(conn, &input.id)?;
     repo::get_project(conn, &input.id)?.ok_or_else(|| AppError::not_found("project not found"))
 }
 
@@ -164,7 +266,8 @@ pub fn delete_project(conn: &Connection, input: DeleteProjectInput) -> AppResult
             ));
         }
     }
-    repo::soft_delete_project(conn, &input.id)
+    repo::soft_delete_project(conn, &input.id)?;
+    search_repo::project_fts_delete(conn, &input.id)
 }
 
 // ---------------------------------------------------------------------------
@@ -225,6 +328,18 @@ pub fn create_task(conn: &Connection, input: CreateTaskInput) -> AppResult<TaskD
         input.project_id.as_deref(),
     )? + 1;
 
+    let is_subtask = input.parent_id.is_some();
+    let recurrence_rule = if is_subtask {
+        None
+    } else {
+        normalize_recurrence(input.recurrence_rule.as_deref())?
+    };
+    let reminder_minutes = if is_subtask {
+        None
+    } else {
+        normalize_reminder_minutes(input.reminder_minutes, input.due_at.as_deref())?
+    };
+
     let row = TaskRow {
         id: id.clone(),
         title,
@@ -241,6 +356,9 @@ pub fn create_task(conn: &Connection, input: CreateTaskInput) -> AppResult<TaskD
         updated_at: ts,
         archived_at: None,
         deleted_at: None,
+        recurrence_rule,
+        reminder_minutes,
+        reminder_fired_for_due: None,
     };
 
     repo::with_tx(conn, |conn| {
@@ -252,6 +370,7 @@ pub fn create_task(conn: &Connection, input: CreateTaskInput) -> AppResult<TaskD
         Ok(())
     })?;
 
+    search_repo::task_fts_upsert(conn, &id)?;
     get_task(conn, &id)
 }
 
@@ -269,17 +388,38 @@ pub fn update_task(conn: &Connection, input: UpdateTaskInput) -> AppResult<TaskD
     let status = normalize_status(&input.status)?;
     validate_project_id(conn, input.project_id.as_deref())?;
 
+    let prev_due = row.due_at.clone();
+    let was_done = row.status == STATUS_DONE;
+    let becoming_done = status == STATUS_DONE && !was_done;
+
     row.title = normalize_title(&input.title);
     row.description = input.description;
-    row.status = status.clone();
     row.priority = normalize_priority(input.priority)?;
     row.project_id = input.project_id;
     row.start_at = input.start_at;
     row.due_at = input.due_at;
-    row.completed_at = completion_timestamp(&status, row.completed_at.as_deref());
+    row.recurrence_rule = normalize_recurrence(input.recurrence_rule.as_deref())?;
+    row.reminder_minutes =
+        normalize_reminder_minutes(input.reminder_minutes, row.due_at.as_deref())?;
+    if prev_due != row.due_at {
+        row.reminder_fired_for_due = None;
+    }
+
+    if becoming_done {
+        row.status = STATUS_DONE.into();
+        row.completed_at = completion_timestamp(STATUS_DONE, row.completed_at.as_deref());
+        if !apply_completion(conn, &mut row)? {
+            search_repo::task_fts_upsert(conn, &input.id)?;
+            return get_task(conn, &input.id);
+        }
+    } else {
+        row.status = status;
+        row.completed_at = completion_timestamp(&row.status, row.completed_at.as_deref());
+    }
     row.updated_at = repo::now_iso();
 
     repo::update_task_row(conn, &row)?;
+    search_repo::task_fts_upsert(conn, &input.id)?;
     get_task(conn, &input.id)
 }
 
@@ -313,8 +453,12 @@ pub fn create_subtask(conn: &Connection, input: CreateSubtaskInput) -> AppResult
         updated_at: ts,
         archived_at: None,
         deleted_at: None,
+        recurrence_rule: None,
+        reminder_minutes: None,
+        reminder_fired_for_due: None,
     };
     repo::insert_task(conn, &row)?;
+    search_repo::task_fts_upsert(conn, &id)?;
     Ok(SubtaskSummary {
         id,
         title,
@@ -342,6 +486,7 @@ pub fn update_subtask(conn: &Connection, input: UpdateSubtaskInput) -> AppResult
     }
     row.updated_at = repo::now_iso();
     repo::update_task_row(conn, &row)?;
+    search_repo::task_fts_upsert(conn, &row.id)?;
     Ok(SubtaskSummary {
         id: row.id,
         title: row.title,
@@ -356,7 +501,37 @@ pub fn reorder_tasks(conn: &Connection, input: ReorderTasksInput) -> AppResult<(
     if input.ordered_ids.is_empty() {
         return Ok(());
     }
-    repo::with_tx(conn, |conn| repo::reorder_in_status(conn, &status, &input.ordered_ids))
+    repo::with_tx(conn, |conn| {
+        let ts = repo::now_iso();
+        for (index, id) in input.ordered_ids.iter().enumerate() {
+            let Some(mut row) = repo::get_task(conn, id)? else {
+                continue;
+            };
+            if row.deleted_at.is_some() {
+                continue;
+            }
+            row.sort_order = index as i64;
+            let moving_to_done = status == STATUS_DONE && row.status != STATUS_DONE;
+            if moving_to_done {
+                row.status = STATUS_DONE.into();
+                row.completed_at = completion_timestamp(STATUS_DONE, row.completed_at.as_deref());
+                if !apply_completion(conn, &mut row)? {
+                    row.sort_order = index as i64;
+                    row.updated_at = ts.clone();
+                    repo::update_task_row(conn, &row)?;
+                    search_repo::task_fts_upsert(conn, id)?;
+                    continue;
+                }
+            } else {
+                row.status = status.clone();
+                row.completed_at = completion_timestamp(&row.status, row.completed_at.as_deref());
+            }
+            row.updated_at = ts.clone();
+            repo::update_task_row(conn, &row)?;
+            search_repo::task_fts_upsert(conn, id)?;
+        }
+        Ok(())
+    })
 }
 
 pub fn duplicate_task(conn: &Connection, id: &str) -> AppResult<TaskDetail> {
@@ -374,6 +549,8 @@ pub fn duplicate_task(conn: &Connection, id: &str) -> AppResult<TaskDetail> {
             start_at: detail.task.start_at.clone(),
             due_at: detail.task.due_at.clone(),
             parent_id: None,
+            recurrence_rule: detail.task.recurrence_rule.clone(),
+            reminder_minutes: detail.task.reminder_minutes,
             tag_ids: detail.task.tags.iter().map(|t| t.id.clone()).collect(),
         },
     )?;
@@ -391,19 +568,23 @@ pub fn duplicate_task(conn: &Connection, id: &str) -> AppResult<TaskDetail> {
 }
 
 pub fn trash_task(conn: &Connection, id: &str) -> AppResult<()> {
-    repo::set_task_deleted(conn, id, Some(&repo::now_iso()))
+    repo::set_task_deleted(conn, id, Some(&repo::now_iso()))?;
+    search_repo::task_fts_delete(conn, id)
 }
 
 pub fn restore_task(conn: &Connection, id: &str) -> AppResult<()> {
-    repo::set_task_deleted(conn, id, None)
+    repo::set_task_deleted(conn, id, None)?;
+    search_repo::task_fts_upsert(conn, id)
 }
 
 pub fn archive_task(conn: &Connection, id: &str) -> AppResult<()> {
-    repo::set_task_archived(conn, id, Some(&repo::now_iso()))
+    repo::set_task_archived(conn, id, Some(&repo::now_iso()))?;
+    search_repo::task_fts_upsert(conn, id)
 }
 
 pub fn unarchive_task(conn: &Connection, id: &str) -> AppResult<()> {
-    repo::set_task_archived(conn, id, None)
+    repo::set_task_archived(conn, id, None)?;
+    search_repo::task_fts_upsert(conn, id)
 }
 
 pub fn purge_task(conn: &Connection, id: &str) -> AppResult<()> {
@@ -411,7 +592,8 @@ pub fn purge_task(conn: &Connection, id: &str) -> AppResult<()> {
     if row.deleted_at.is_none() {
         return Err(AppError::validation("task must be in trash before purge"));
     }
-    repo::purge_task(conn, id)
+    repo::purge_task(conn, id)?;
+    search_repo::task_fts_delete(conn, id)
 }
 
 pub fn set_task_tags(conn: &Connection, input: SetTaskTagsInput) -> AppResult<TaskDetail> {
@@ -464,6 +646,37 @@ pub fn create_note_for_task(
     )?;
     repo::link_note(conn, task_id, &note.note.id, &repo::now_iso())?;
     get_task(conn, task_id)
+}
+
+pub fn poll_task_reminders(
+    conn: &Connection,
+    input: PollTaskRemindersInput,
+) -> AppResult<Vec<TaskReminderNotice>> {
+    let now = parse_poll_now(&input.now_iso)?;
+    let mut notices = Vec::new();
+    for row in repo::list_reminder_candidates(conn)? {
+        let Some(due_at) = row.due_at.clone() else {
+            continue;
+        };
+        let Some(mins) = row.reminder_minutes else {
+            continue;
+        };
+        if row.reminder_fired_for_due.as_deref() == Some(due_at.as_str()) {
+            continue;
+        }
+        let Ok(fire_at) = reminder_fire_at(&due_at, mins) else {
+            continue;
+        };
+        if now >= fire_at {
+            repo::set_reminder_fired(conn, &row.id, &due_at)?;
+            notices.push(TaskReminderNotice {
+                id: row.id,
+                title: row.title,
+                due_at,
+            });
+        }
+    }
+    Ok(notices)
 }
 
 // ---------------------------------------------------------------------------
@@ -556,6 +769,8 @@ mod tests {
                 start_at: None,
                 due_at: None,
                 parent_id: None,
+                recurrence_rule: None,
+                reminder_minutes: None,
                 tag_ids: vec![],
             },
         )
@@ -583,6 +798,8 @@ mod tests {
                 project_id: None,
                 start_at: None,
                 due_at: None,
+                recurrence_rule: None,
+                reminder_minutes: None,
             },
         )
         .unwrap();
@@ -621,6 +838,8 @@ mod tests {
                 start_at: None,
                 due_at: None,
                 parent_id: None,
+                recurrence_rule: None,
+                reminder_minutes: None,
                 tag_ids: vec![],
             },
         )
@@ -651,6 +870,8 @@ mod tests {
                 start_at: None,
                 due_at: None,
                 parent_id: None,
+                recurrence_rule: None,
+                reminder_minutes: None,
                 tag_ids: vec![],
             },
         )
@@ -666,6 +887,8 @@ mod tests {
                 start_at: None,
                 due_at: None,
                 parent_id: None,
+                recurrence_rule: None,
+                reminder_minutes: None,
                 tag_ids: vec![],
             },
         )
@@ -683,5 +906,50 @@ mod tests {
         let b_row = repo::get_task(&conn, &b.task.id).unwrap().unwrap();
         assert_eq!(b_row.status, STATUS_IN_PROGRESS);
         assert_eq!(b_row.sort_order, 0);
+    }
+
+    #[test]
+    fn recurring_task_rolls_due_on_complete() {
+        let conn = fixture();
+        let rule = r#"{"freq":"daily","interval":1,"byWeekday":[]}"#;
+        let detail = create_task(
+            &conn,
+            CreateTaskInput {
+                title: "Daily".into(),
+                description: None,
+                status: Some(STATUS_TODO.into()),
+                priority: None,
+                project_id: None,
+                start_at: None,
+                due_at: Some("2026-01-01".into()),
+                parent_id: None,
+                recurrence_rule: Some(rule.into()),
+                reminder_minutes: None,
+                tag_ids: vec![],
+            },
+        )
+        .unwrap();
+
+        update_task(
+            &conn,
+            UpdateTaskInput {
+                id: detail.task.id.clone(),
+                title: detail.task.title,
+                description: String::new(),
+                status: STATUS_DONE.into(),
+                priority: 0,
+                project_id: None,
+                start_at: None,
+                due_at: Some("2026-01-01".into()),
+                recurrence_rule: Some(rule.into()),
+                reminder_minutes: None,
+            },
+        )
+        .unwrap();
+
+        let row = repo::get_task(&conn, &detail.task.id).unwrap().unwrap();
+        assert_eq!(row.status, STATUS_TODO);
+        assert_eq!(row.due_at.as_deref(), Some("2026-01-02"));
+        assert!(row.completed_at.is_none());
     }
 }
