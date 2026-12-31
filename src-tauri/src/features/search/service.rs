@@ -1,5 +1,5 @@
 use chrono::Utc;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 
 use crate::core::error::AppResult;
 use crate::core::paths::WorkspacePaths;
@@ -7,10 +7,15 @@ use crate::features::files::service as files_service;
 use crate::features::journal::service as journal_service;
 use crate::features::notes::repo::build_fts_query;
 use crate::features::notes::service as notes_service;
+use crate::features::search::filters::GlobalSearchFilters;
 use crate::features::search::models::{
-    GlobalSearchHit, GlobalSearchInput, GlobalSearchResult, SearchIndexStatus,
+    CreateSavedSearchInput, GlobalSearchHit, GlobalSearchInput, GlobalSearchResult,
+    SearchBenchmarkResult, SearchBenchmarkSample, SearchIndexStatus, SavedSearch,
+    UpdateSavedSearchInput,
 };
+use crate::features::search::query_parse::{parse_search_query, ParsedSearchQuery};
 use crate::features::search::repo::{self, schema_version};
+use crate::features::search::saved;
 use crate::features::sql::service as sql_service;
 
 pub fn sync_derived_indices(conn: &Connection, paths: &WorkspacePaths) -> AppResult<()> {
@@ -46,7 +51,7 @@ pub fn sync_derived_indices(conn: &Connection, paths: &WorkspacePaths) -> AppRes
 pub fn reindex_all(conn: &Connection, paths: &WorkspacePaths) -> AppResult<SearchIndexStatus> {
     notes_service::reindex_all(conn, paths)?;
     sql_service::reindex_all(conn, paths)?;
-    crate::features::files::repo::reindex_all(conn)?;
+    files_service::reindex_fts_all(conn, paths, true)?;
     journal_service::sync_fts_if_needed(conn)?;
     let tasks = repo::reindex_tasks_fts(conn)?;
     let events = repo::reindex_calendar_fts(conn)?;
@@ -104,7 +109,10 @@ pub fn global_search(conn: &Connection, input: GlobalSearchInput) -> AppResult<G
             total_estimate: 0,
         });
     }
-    let Some(fts_query) = build_fts_query(&raw) else {
+
+    let parsed = parse_search_query(&raw);
+    let fts_query = resolve_fts_query(&parsed)?;
+    let Some(fts_query) = fts_query else {
         return Ok(GlobalSearchResult {
             hits: vec![],
             query: raw.clone(),
@@ -112,66 +120,80 @@ pub fn global_search(conn: &Connection, input: GlobalSearchInput) -> AppResult<G
         });
     };
 
+    let entity_types = merge_entity_types(&input.entity_types, &parsed.entity_types);
+    let mut filters = build_filters(conn, &parsed, &input)?;
+    if parsed.is_favorite {
+        filters.favorites_only = true;
+    }
+    let include_trash = input.include_trash || parsed.is_trash;
+    let include_archived = input.include_archived || parsed.is_archived;
+
     let per_source = (input.limit + input.offset).max(20).min(80);
-    let tag = input.tag_id.as_deref();
-    let project = input.project_id.as_deref();
 
     let mut hits = Vec::new();
     hits.extend(repo::search_notes(
         conn,
         &fts_query,
-        &input.entity_types,
-        tag,
-        input.include_trash,
+        &entity_types,
+        &filters,
+        include_trash,
         per_source,
     )?);
     hits.extend(repo::search_sql(
         conn,
         &fts_query,
-        &input.entity_types,
-        tag,
-        input.include_trash,
+        &entity_types,
+        &filters,
+        include_trash,
         per_source,
     )?);
     hits.extend(repo::search_files(
         conn,
         &fts_query,
-        &input.entity_types,
-        project,
-        input.include_trash,
+        &entity_types,
+        &filters,
+        include_trash,
         per_source,
     )?);
     hits.extend(repo::search_journal(
         conn,
         &fts_query,
-        &input.entity_types,
+        &entity_types,
+        &filters,
         per_source,
     )?);
     hits.extend(repo::search_tasks(
         conn,
         &fts_query,
-        &input.entity_types,
-        project,
-        input.include_trash,
-        input.include_archived,
+        &entity_types,
+        &filters,
+        include_trash,
+        include_archived,
         per_source,
     )?);
     hits.extend(repo::search_calendar(
         conn,
         &fts_query,
-        &input.entity_types,
+        &entity_types,
+        &filters,
         per_source,
     )?);
     hits.extend(repo::search_projects(
         conn,
         &fts_query,
-        &input.entity_types,
-        input.include_archived,
+        &entity_types,
+        &filters,
+        include_archived,
         per_source,
     )?);
 
+    let boost_text = if parsed.free_text.is_empty() {
+        raw.as_str()
+    } else {
+        parsed.free_text.as_str()
+    };
     for hit in &mut hits {
-        boost_score(&raw, hit);
+        boost_score(boost_text, hit);
     }
     hits.sort_by(|a, b| {
         b.score
@@ -193,6 +215,139 @@ pub fn global_search(conn: &Connection, input: GlobalSearchInput) -> AppResult<G
         hits: page,
         query: raw,
         total_estimate: total,
+    })
+}
+
+fn resolve_fts_query(parsed: &ParsedSearchQuery) -> AppResult<Option<String>> {
+    if !parsed.free_text.is_empty() {
+        return Ok(build_fts_query(&parsed.free_text));
+    }
+    if parsed.is_favorite
+        || parsed.is_archived
+        || parsed.is_trash
+        || parsed.tag.is_some()
+        || parsed.project.is_some()
+        || parsed.after.is_some()
+        || parsed.before.is_some()
+        || parsed.ext.is_some()
+        || parsed.dialect.is_some()
+        || !parsed.entity_types.is_empty()
+    {
+        return Ok(Some("*".to_string()));
+    }
+    Ok(None)
+}
+
+fn merge_entity_types(input: &[String], parsed: &[String]) -> Vec<String> {
+    if parsed.is_empty() {
+        return input.to_vec();
+    }
+    if input.is_empty() {
+        return parsed.to_vec();
+    }
+    input
+        .iter()
+        .filter(|t| parsed.iter().any(|p| p == *t))
+        .cloned()
+        .collect()
+}
+
+fn build_filters(
+    conn: &Connection,
+    parsed: &ParsedSearchQuery,
+    input: &GlobalSearchInput,
+) -> AppResult<GlobalSearchFilters> {
+    let tag_id = match (&parsed.tag, &input.tag_id) {
+        (Some(name), _) => resolve_tag_id(conn, name)?,
+        (None, Some(id)) => Some(id.clone()),
+        _ => None,
+    };
+    let project_id = match (&parsed.project, &input.project_id) {
+        (Some(name), _) => resolve_project_id(conn, name)?,
+        (None, Some(id)) => Some(id.clone()),
+        _ => None,
+    };
+    Ok(GlobalSearchFilters {
+        tag_id,
+        project_id,
+        after: parsed.after.clone(),
+        before: parsed.before.clone(),
+        file_ext: parsed.ext.clone(),
+        sql_dialect: parsed.dialect.clone(),
+        favorites_only: false,
+    })
+}
+
+fn resolve_tag_id(conn: &Connection, needle: &str) -> AppResult<Option<String>> {
+    conn.query_row(
+        "SELECT id FROM tags WHERE id = ?1 OR lower(name) = lower(?1) LIMIT 1",
+        [needle],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(Into::into)
+}
+
+fn resolve_project_id(conn: &Connection, needle: &str) -> AppResult<Option<String>> {
+    conn.query_row(
+        "SELECT id FROM projects WHERE (id = ?1 OR lower(name) = lower(?1)) AND deleted_at IS NULL LIMIT 1",
+        [needle],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(Into::into)
+}
+
+pub fn list_saved_searches(conn: &Connection) -> AppResult<Vec<SavedSearch>> {
+    saved::list_saved(conn)
+}
+
+pub fn create_saved_search(conn: &Connection, input: CreateSavedSearchInput) -> AppResult<SavedSearch> {
+    saved::create_saved(conn, input)
+}
+
+pub fn update_saved_search(conn: &Connection, input: UpdateSavedSearchInput) -> AppResult<SavedSearch> {
+    saved::update_saved(conn, input)
+}
+
+pub fn delete_saved_search(conn: &Connection, id: &str) -> AppResult<()> {
+    saved::delete_saved(conn, id)
+}
+
+pub fn benchmark_search(conn: &Connection) -> AppResult<SearchBenchmarkResult> {
+    let samples = [
+        "meeting",
+        "type:task deploy",
+        "type:note is:favorite",
+        "ext:md",
+    ];
+    let mut per_query_ms = Vec::new();
+    let started = std::time::Instant::now();
+    for query in samples {
+        let t0 = std::time::Instant::now();
+        let result = global_search(
+            conn,
+            GlobalSearchInput {
+                query: query.into(),
+                entity_types: vec![],
+                project_id: None,
+                tag_id: None,
+                include_trash: false,
+                include_archived: false,
+                limit: 25,
+                offset: 0,
+            },
+        )?;
+        per_query_ms.push(SearchBenchmarkSample {
+            query: query.into(),
+            duration_ms: t0.elapsed().as_secs_f64() * 1000.0,
+            hit_count: result.total_estimate,
+        });
+    }
+    Ok(SearchBenchmarkResult {
+        iterations: samples.len() as i32,
+        total_ms: started.elapsed().as_secs_f64() * 1000.0,
+        per_query_ms,
     })
 }
 

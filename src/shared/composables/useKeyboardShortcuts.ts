@@ -22,6 +22,12 @@ export function useKeyboardShortcuts() {
       return;
     }
 
+    if (key === "p" && event.shiftKey) {
+      event.preventDefault();
+      ui.openCommandPalette();
+      return;
+    }
+
     if (key === "b") {
       event.preventDefault();
       ui.toggleSidebar();

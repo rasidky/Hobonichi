@@ -104,9 +104,12 @@ tags: [hobonichi, roadmap]
 - Overlay search (`Ctrl+K`), filters, recent queries; `global_search_reindex` for rebuild.
 - **Not in 8A:** command palette, fuzzy actions, full query grammar, saved searches (→ **Phase 8B**).
 
-## Phase 8B — Command palette & search polish (planned)
+## Phase 8B — Command palette & search polish (done)
 
-- Command palette, quick actions, advanced syntax, saved searches, optional file-content indexing, benchmarks.
+- [x] `CommandPaletteDialog` (`Ctrl+Shift+P`), fuzzy command scoring, nav/theme/reindex actions
+- [x] Query parser: `type:`, `tag:`, `project:`, `is:*`, `after:`/`before:`, `ext:`, `dialect:`
+- [x] Saved searches (migration `012_search_polish.sql`); UI in global search
+- [x] File content FTS on full reindex; `global_search_benchmark` IPC
 
 ## Phase 7B — Planner polish (done)
 
@@ -124,10 +127,36 @@ tags: [hobonichi, roadmap]
 - [x] IPC `dashboard_file_stats` (counts, managed bytes, attachments folder scan, recent, top extensions)
 - [x] Dashboard file library card
 
+## Phase 9A — Essential data protection (done)
+
+- [x] Full workspace ZIP backup with manifest + SHA-256 verification
+- [x] SQLite Online Backup API snapshot; manual backup UI; backup history
+- [x] Safe restore (pre-restore safety backup, staging, apply on restart)
+- [x] Pre-migration safety backup; basic recovery UI (`/recovery`)
+- [x] DR test `full_backup_restore_roundtrip` (run `cargo test` on Windows)
+
+## Phase 9B — Backup automation (done)
+
+- [x] Multiple backup destinations (enabled paths, sort order)
+- [x] Schedule: daily / weekdays / weekly / monthly / interval hours; run on exit; missed run on startup
+- [x] Frontend poll (`backup_poll_scheduler`) while app is running
+- [x] Retention policy preview + apply (pinned + last verified archive protected)
+- [x] Integrity checker report (DB, dirs, managed files vs rows, destination reachability)
+- [x] Workspace portability: configured root in app data (`portability_workspace_root_*` IPC)
+- Migration `014_backup_automation.sql`
+
+## Phase 9C — Advanced backup (done)
+
+- [x] Optional passphrase encryption (AES-256-GCM envelope, Argon2id KDF)
+- [x] Incremental backup chains (`parent_backup_id`, `chain_root_id`, restore resolution)
+- [x] Selective restore (`RestoreScope` + UI checkboxes)
+- [x] Settings backup UI: mode, parent picker, encryption, restore scope
+- [x] DR tests: encrypted roundtrip + crypto unit tests
+
 ## Phase 7 — Journal, calendar, backup & polish
 
 - Daily journal, calendar, ZIP backup/restore, real global search, kanban
 
 ---
 
-**Next:** Verify Phase 7B on Windows (`npm run build`, `cargo test`), then approve Phase 8B.
+**Next:** Verify Phase 9C on Windows (`npm run build`, `cd src-tauri && cargo test`).

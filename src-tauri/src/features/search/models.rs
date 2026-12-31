@@ -54,3 +54,47 @@ pub struct SearchIndexStatus {
     pub events_indexed: i64,
     pub projects_indexed: i64,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedSearch {
+    pub id: String,
+    pub name: String,
+    pub query: String,
+    pub sort_order: i32,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateSavedSearchInput {
+    pub name: String,
+    pub query: String,
+    pub sort_order: Option<i32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateSavedSearchInput {
+    pub id: String,
+    pub name: Option<String>,
+    pub query: Option<String>,
+    pub sort_order: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchBenchmarkResult {
+    pub iterations: i32,
+    pub total_ms: f64,
+    pub per_query_ms: Vec<SearchBenchmarkSample>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchBenchmarkSample {
+    pub query: String,
+    pub duration_ms: f64,
+    pub hit_count: i32,
+}

@@ -62,13 +62,42 @@ pub fn default_workspace_root(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("Hobonichi").join("workspace")
 }
 
+/// Persisted workspace root override (outside the workspace DB for relocation).
+pub fn workspace_root_config_file(app_data_dir: &Path) -> PathBuf {
+    app_data_dir.join("Hobonichi").join("workspace-root.txt")
+}
+
+pub fn read_configured_workspace_root(app_data_dir: &Path) -> Option<PathBuf> {
+    let file = workspace_root_config_file(app_data_dir);
+    let text = std::fs::read_to_string(file).ok()?;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(trimmed))
+    }
+}
+
+pub fn write_configured_workspace_root(app_data_dir: &Path, root: &Path) -> AppResult<()> {
+    if !root.is_absolute() {
+        return Err(AppError::msg("workspace root must be an absolute path"));
+    }
+    let file = workspace_root_config_file(app_data_dir);
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(file, format!("{}\n", root.display()))?;
+    Ok(())
+}
+
 pub fn resolve_workspace_root(
     app_data_dir: &Path,
     configured: Option<&str>,
 ) -> AppResult<WorkspacePaths> {
     let root = match configured {
         Some(path) if !path.trim().is_empty() => PathBuf::from(path),
-        _ => default_workspace_root(app_data_dir),
+        _ => read_configured_workspace_root(app_data_dir)
+            .unwrap_or_else(|| default_workspace_root(app_data_dir)),
     };
     if root.is_absolute() {
         Ok(WorkspacePaths::new(root))

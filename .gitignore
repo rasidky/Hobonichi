@@ -31,6 +31,8 @@ src-tauri/target/
 *.db-journal
 **/.hobonichi/
 **/workspace/
+MyHobonichi-backup-*.zip
+MyHobonichi-backup-*.zip.meta.json
 
 # Hobonichi user data outside repo (jika disalin ke sini)
 notes/

@@ -7,6 +7,17 @@ mod workspace;
 use tauri::Manager;
 use tracing_subscriber::{fmt, EnvFilter};
 
+use crate::features::backup::service::BackupCoordinator;
+use crate::ipc::backup::{
+    backup_automation_overview, backup_cancel, backup_create, backup_delete_history,
+    backup_destinations_delete, backup_destinations_list, backup_destinations_upsert,
+    backup_integrity_report, backup_list, backup_overview, backup_poll_scheduler,
+    backup_retention_apply, backup_retention_get, backup_retention_preview, backup_retention_update,
+    backup_restore_execute, backup_restore_preview, backup_reveal_in_explorer, backup_run_on_exit,
+    backup_schedule_get, backup_schedule_update, backup_set_pinned, backup_verify,
+    backup_workspace_health, portability_workspace_root_get, portability_workspace_root_reset,
+    portability_workspace_root_set, recovery_scan_directory,
+};
 use crate::ipc::calendar::{
     calendar_categories_create, calendar_categories_delete, calendar_categories_list,
     calendar_categories_update, calendar_events_create, calendar_events_delete,
@@ -49,7 +60,10 @@ use crate::ipc::planner::{
     planner_habits_archive, planner_habits_create, planner_habits_list, planner_habits_toggle_log,
     planner_habits_update, planner_mood_get, planner_mood_set, planner_today_snapshot,
 };
-use crate::ipc::search::{global_search, global_search_index_status, global_search_reindex};
+use crate::ipc::search::{
+    global_search, global_search_benchmark, global_search_index_status, global_search_reindex,
+    saved_searches_create, saved_searches_delete, saved_searches_list, saved_searches_update,
+};
 use crate::ipc::system::get_foundation_status;
 use crate::ipc::tasks::{
     dashboard_task_stats, projects_archive, projects_create, projects_delete, projects_list,
@@ -88,7 +102,11 @@ pub fn run() {
                 .map_err(|err| Box::<dyn std::error::Error>::from(err))?;
 
             let runtime = initialize(&app_data)?;
-            app.manage(AppState { workspace: runtime });
+            app.manage(AppState {
+                workspace: runtime,
+                backup: BackupCoordinator::new(),
+                app_data_dir: app_data,
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -249,6 +267,39 @@ pub fn run() {
             global_search,
             global_search_reindex,
             global_search_index_status,
+            global_search_benchmark,
+            saved_searches_list,
+            saved_searches_create,
+            saved_searches_update,
+            saved_searches_delete,
+            backup_overview,
+            backup_create,
+            backup_cancel,
+            backup_list,
+            backup_verify,
+            backup_set_pinned,
+            backup_delete_history,
+            backup_reveal_in_explorer,
+            backup_restore_preview,
+            backup_restore_execute,
+            backup_workspace_health,
+            recovery_scan_directory,
+            backup_automation_overview,
+            backup_destinations_list,
+            backup_destinations_upsert,
+            backup_destinations_delete,
+            backup_schedule_get,
+            backup_schedule_update,
+            backup_retention_get,
+            backup_retention_update,
+            backup_retention_preview,
+            backup_retention_apply,
+            backup_poll_scheduler,
+            backup_run_on_exit,
+            backup_integrity_report,
+            portability_workspace_root_get,
+            portability_workspace_root_set,
+            portability_workspace_root_reset,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

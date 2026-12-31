@@ -11,14 +11,20 @@ import HiButton from "@/shared/ui/HiButton.vue";
 import * as searchApi from "@/features/search/api/searchApi";
 import { openSearchHit, pushRecentQuery, readRecentQueries } from "@/features/search/utils/navigate";
 import { renderSnippet } from "@/features/search/utils/snippet";
-import type { GlobalSearchHit } from "@/shared/types/search";
-import { SEARCH_ENTITY_LABELS } from "@/shared/types/search";
+import type { GlobalSearchHit, SavedSearch } from "@/shared/types/search";
+import { SEARCH_ENTITY_LABELS, SEARCH_SYNTAX_HINT } from "@/shared/types/search";
+import { useErrorStore } from "@/app/stores/error";
 
 const ui = useUiStore();
 const router = useRouter();
+const errorStore = useErrorStore();
 const { searchOpen } = storeToRefs(ui);
 
 const query = ref("");
+const savedSearches = ref<SavedSearch[]>([]);
+const saveName = ref("");
+const saving = ref(false);
+const showSyntax = ref(false);
 const hits = ref<GlobalSearchHit[]>([]);
 const loading = ref(false);
 const selected = ref(0);
@@ -100,11 +106,53 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+async function loadSavedSearches() {
+  try {
+    savedSearches.value = await searchApi.listSavedSearches();
+  } catch (err) {
+    errorStore.report(err, "Load saved searches");
+    savedSearches.value = [];
+  }
+}
+
+async function saveCurrentSearch() {
+  const q = query.value.trim();
+  const name = saveName.value.trim();
+  if (!q || !name) return;
+  saving.value = true;
+  try {
+    const created = await searchApi.createSavedSearch({ name, query: q });
+    savedSearches.value = [...savedSearches.value, created].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+    );
+    saveName.value = "";
+  } catch (err) {
+    errorStore.report(err, "Save search");
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function removeSavedSearch(id: string) {
+  try {
+    await searchApi.deleteSavedSearch(id);
+    savedSearches.value = savedSearches.value.filter((s) => s.id !== id);
+  } catch (err) {
+    errorStore.report(err, "Delete saved search");
+  }
+}
+
+function applySaved(search: SavedSearch) {
+  query.value = search.query;
+}
+
 watch(searchOpen, async (open) => {
   if (open) {
     query.value = "";
     hits.value = [];
     selected.value = 0;
+    saveName.value = "";
+    void loadSavedSearches();
     await nextTick();
     document.getElementById("global-search-input")?.focus();
     window.addEventListener("keydown", onKeydown);
@@ -141,6 +189,19 @@ const recentQueries = computed(() => readRecentQueries());
       />
     </div>
 
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+      <button
+        type="button"
+        class="underline-offset-2 hover:underline"
+        @click="showSyntax = !showSyntax"
+      >
+        {{ showSyntax ? "Hide" : "Show" }} query syntax
+      </button>
+      <span v-if="showSyntax" class="w-full font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
+        {{ SEARCH_SYNTAX_HINT }}
+      </span>
+    </div>
+
     <div class="mt-3 flex flex-wrap gap-2 text-xs">
       <label v-for="(label, key) in SEARCH_ENTITY_LABELS" :key="key" class="flex items-center gap-1">
         <input v-model="typeFilters[key]" type="checkbox" />
@@ -156,15 +217,58 @@ const recentQueries = computed(() => readRecentQueries());
       </label>
     </div>
 
+    <div v-if="query.trim()" class="mt-3 flex flex-wrap items-end gap-2">
+      <div class="min-w-0 flex-1">
+        <label class="text-xs text-zinc-500" for="saved-search-name">Save as</label>
+        <HiInput
+          id="saved-search-name"
+          v-model="saveName"
+          placeholder="Name this search"
+          class="mt-1"
+          @keydown.enter.prevent="saveCurrentSearch"
+        />
+      </div>
+      <HiButton
+        size="sm"
+        variant="secondary"
+        :disabled="!saveName.trim() || saving"
+        @click="saveCurrentSearch"
+      >
+        Save
+      </HiButton>
+    </div>
+
     <p v-if="loading" class="mt-3 text-xs text-zinc-500" role="status">Searching…</p>
 
-    <div v-if="!query.trim() && recentQueries.length" class="mt-4">
-      <p class="text-xs font-medium text-zinc-500">Recent</p>
-      <ul class="mt-1 flex flex-wrap gap-2">
-        <li v-for="q in recentQueries" :key="q">
-          <HiButton variant="ghost" size="sm" @click="query = q">{{ q }}</HiButton>
-        </li>
-      </ul>
+    <div v-if="!query.trim() && (savedSearches.length || recentQueries.length)" class="mt-4 space-y-3">
+      <div v-if="savedSearches.length">
+        <p class="text-xs font-medium text-zinc-500">Saved</p>
+        <ul class="mt-1 space-y-1">
+          <li
+            v-for="s in savedSearches"
+            :key="s.id"
+            class="flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+          >
+            <button
+              type="button"
+              class="min-w-0 flex-1 truncate text-left text-sm"
+              @click="applySaved(s)"
+            >
+              <span class="font-medium">{{ s.name }}</span>
+              <span class="ml-2 truncate text-xs text-zinc-500">{{ s.query }}</span>
+            </button>
+            <HiButton variant="ghost" size="sm" @click="removeSavedSearch(s.id)">Remove</HiButton>
+          </li>
+        </ul>
+      </div>
+      <div v-if="recentQueries.length">
+        <p class="text-xs font-medium text-zinc-500">Recent</p>
+        <ul class="mt-1 flex flex-wrap gap-2">
+          <li v-for="q in recentQueries" :key="q">
+            <HiButton variant="ghost" size="sm" @click="query = q">{{ q }}</HiButton>
+          </li>
+        </ul>
+      </div>
     </div>
 
     <div v-else-if="query.trim() && !loading && hits.length === 0" class="mt-4">

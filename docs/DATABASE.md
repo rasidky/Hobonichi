@@ -32,6 +32,9 @@ SQL files live in `src-tauri/migrations/`. Rust embeds them at compile time (`in
 | `009_tasks_recurring` | `009_tasks_recurring.sql` | Task recurrence + reminder columns on `tasks` |
 | `010_sql_polish` | `010_sql_polish.sql` | SQL versions, templates, archive reports, script–note/task links |
 | `011_planner_polish` | `011_planner_polish.sql` | Habits, habit logs, mood entries, calendar reminder fire ledger |
+| `012_search_polish` | `012_search_polish.sql` | `saved_searches` |
+| `013_backup` | `013_backup.sql` | `backup_history` |
+| `014_backup_automation` | `014_backup_automation.sql` | `backup_destinations`, `backup_schedule`, `backup_retention_policy` |
 
 Ledger table:
 
@@ -145,7 +148,15 @@ Activity timeline and dashboard planner stats read from existing entity `updated
 - **journal_entries** — daily journal by `entry_date`
 - **activity_log** — federated audit rows (also used in timeline queries)
 
-See `src-tauri/migrations/` (`002` core through `011_planner_polish`) for canonical DDL.
+### Backup automation (Phase 9B)
+
+- **backup_destinations** — external folders for scheduled/manual copies (`enabled`, `sort_order`).
+- **backup_schedule** — single row `id = 'default'`: frequency (`daily` | `weekdays` | `weekly` | `monthly` | `interval_hours`), optional `weekdays_json`, `day_of_month`, `interval_hours`, `run_on_exit`, `run_missed_on_startup`, notification flags, `last_run_at` / `last_success_at`.
+- **backup_retention_policy** — single row `id = 'default'`: bucket counts (`keep_recent_count`, `keep_daily_days`, `keep_weekly_weeks`, `keep_monthly_months`), optional `max_total_bytes`.
+
+Workspace root override for portability is **not** in SQLite — see `%APPDATA%/Hobonichi/workspace-root.txt`.
+
+See `src-tauri/migrations/` (`002` core through `014_backup_automation`) for canonical DDL.
 
 ## Keys and time
 

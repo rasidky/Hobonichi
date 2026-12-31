@@ -6,6 +6,26 @@ tags: [hobonichi, adr]
 
 Format: short ADRs for Obsidian. Newest first.
 
+## ADR-016 — Encrypted and incremental backups (9C)
+
+**Status:** Accepted (2026-12-31)
+
+**Context:** Phase 9C adds optional encryption, incremental chains, and selective restore without cloud sync or OS keychains.
+
+**Decision:** Build the same v1 ZIP manifest, then optionally replace the archive bytes with an `MHBKENC1` AES-256-GCM blob keyed by Argon2id from a user passphrase (min 8 chars). Incremental archives record `parent_backup_id` / `chain_root_id`; only changed managed files are packed, but database and meta are always included. Restore accepts `RestoreScope` to replace subtrees. Encrypted archives keep manifest in the existing sidecar for retention listing.
+
+**Consequences:** Passphrase loss means data loss; verification/decrypt uses temp files. Incremental restore requires parent archives on disk.
+
+## ADR-015 — Workspace backup archive v1
+
+**Status:** Accepted (2026-12-30)
+
+**Context:** Phase 9 requires portable, verifiable full workspace backups without copying a live WAL database file.
+
+**Decision:** ZIP container with `manifest.json` (SHA-256 per member), SQLite snapshot via **Online Backup API**, managed directories under `files/`. Sidecar `.zip.meta.json` for discovery independent of SQLite history. Restore stages offline and applies via `pending-restore.json` on next launch so the active DB connection is never overwritten mid-session.
+
+**Consequences:** Restart required after restore. Incremental/encrypted options added in Phase 9C (see ADR-016).
+
 ## ADR-014 — Federated FTS for global search
 
 **Status:** Accepted (2026-12-30)
@@ -14,7 +34,7 @@ Format: short ADRs for Obsidian. Newest first.
 
 **Decision:** Keep module-owned FTS5 tables. Add `tasks_fts`, `calendar_events_fts`, and `projects_fts` in migration `008_search`. `global_search` runs bounded FTS queries per module, merges hits in Rust with BM25-based scores plus title/recency boosts, and relies on `build_fts_query` for safe prefix terms. Incremental upserts on CRUD; full rebuild via `global_search_reindex` and drift checks on bootstrap.
 
-**Consequences:** Ranking is deterministic but not a single SQL `UNION`; file *content* is not indexed globally in 8A (metadata FTS only). Command palette and richer query syntax are deferred to Phase 8B.
+**Consequences:** Ranking is deterministic but not a single SQL `UNION`. Phase 8B added query-parser filters, saved searches, optional file-body FTS on reindex, and a command palette; routine search still uses metadata-first paths unless a full reindex with content indexing is run.
 
 ---
 

@@ -35,6 +35,40 @@ export interface SearchIndexStatus {
   projectsIndexed: number;
 }
 
+export interface SavedSearch {
+  id: string;
+  name: string;
+  query: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSavedSearchInput {
+  name: string;
+  query: string;
+  sortOrder?: number;
+}
+
+export interface UpdateSavedSearchInput {
+  id: string;
+  name?: string;
+  query?: string;
+  sortOrder?: number;
+}
+
+export interface SearchBenchmarkResult {
+  iterations: number;
+  totalMs: number;
+  perQueryMs: SearchBenchmarkSample[];
+}
+
+export interface SearchBenchmarkSample {
+  query: string;
+  durationMs: number;
+  hitCount: number;
+}
+
 export const SEARCH_ENTITY_LABELS: Record<string, string> = {
   note: "Notes",
   task: "Tasks",
@@ -44,3 +78,6 @@ export const SEARCH_ENTITY_LABELS: Record<string, string> = {
   event: "Events",
   project: "Projects",
 };
+
+export const SEARCH_SYNTAX_HINT =
+  "type:note tag:work after:2026-01-01 ext:pdf is:favorite dialect:postgres";

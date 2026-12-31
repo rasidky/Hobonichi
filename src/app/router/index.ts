@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import DashboardView from "@/features/dashboard/views/DashboardView.vue";
 import SettingsView from "@/features/settings/views/SettingsView.vue";
+import RecoveryWorkspaceView from "@/features/settings/views/RecoveryWorkspaceView.vue";
 import NotesWorkspaceView from "@/features/notes/views/NotesWorkspaceView.vue";
 import TasksWorkspaceView from "@/features/tasks/views/TasksWorkspaceView.vue";
 import SqlWorkspaceView from "@/features/sql/views/SqlWorkspaceView.vue";
@@ -69,6 +70,12 @@ export const router = createRouter({
       name: "settings",
       component: SettingsView,
       meta: { title: "Settings" },
+    },
+    {
+      path: "/recovery",
+      name: "recovery",
+      component: RecoveryWorkspaceView,
+      meta: { title: "Recovery" },
     },
   ],
 });

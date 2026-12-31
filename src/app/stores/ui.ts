@@ -8,6 +8,7 @@ export const useUiStore = defineStore("ui", () => {
     localStorage.getItem(SIDEBAR_KEY) === "true",
   );
   const searchOpen = ref(false);
+  const commandPaletteOpen = ref(false);
   const loadingCount = ref(0);
 
   const isGlobalLoading = computed(() => loadingCount.value > 0);
@@ -32,6 +33,14 @@ export const useUiStore = defineStore("ui", () => {
     searchOpen.value = false;
   }
 
+  function openCommandPalette() {
+    commandPaletteOpen.value = true;
+  }
+
+  function closeCommandPalette() {
+    commandPaletteOpen.value = false;
+  }
+
   function beginLoading() {
     loadingCount.value += 1;
   }
@@ -43,11 +52,14 @@ export const useUiStore = defineStore("ui", () => {
   return {
     sidebarCollapsed,
     searchOpen,
+    commandPaletteOpen,
     isGlobalLoading,
     toggleSidebar,
     setSidebarCollapsed,
     openSearch,
     closeSearch,
+    openCommandPalette,
+    closeCommandPalette,
     beginLoading,
     endLoading,
   };

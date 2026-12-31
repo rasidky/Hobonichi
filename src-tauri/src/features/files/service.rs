@@ -43,8 +43,90 @@ pub fn ensure_starter_folders(conn: &Connection) -> AppResult<()> {
     Ok(())
 }
 
-pub fn sync_index_if_needed(conn: &Connection, _paths: &WorkspacePaths) -> AppResult<()> {
-    repo::sync_fts_if_needed(conn)
+const FTS_TEXT_MAX_BYTES: usize = 32_768;
+
+pub fn sync_index_if_needed(conn: &Connection, paths: &WorkspacePaths) -> AppResult<()> {
+    let file_count: i64 = conn.query_row(
+        "SELECT COUNT(1) FROM files WHERE deleted_at IS NULL",
+        [],
+        |r| r.get(0),
+    )?;
+    let fts_count: i64 = conn
+        .query_row("SELECT COUNT(1) FROM files_fts", [], |r| r.get(0))
+        .unwrap_or(0);
+    if file_count != fts_count {
+        reindex_fts_all(conn, paths, false)?;
+    }
+    Ok(())
+}
+
+pub fn reindex_fts_all(
+    conn: &Connection,
+    paths: &WorkspacePaths,
+    include_text_content: bool,
+) -> AppResult<()> {
+    conn.execute("DELETE FROM files_fts", [])?;
+    let mut stmt = conn.prepare(
+        "SELECT id, display_name, original_filename, description, file_extension, storage_mode, stored_path
+         FROM files WHERE deleted_at IS NULL",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, String>(3)?,
+            row.get::<_, String>(4)?,
+            row.get::<_, String>(5)?,
+            row.get::<_, String>(6)?,
+        ))
+    })?;
+    for r in rows {
+        let (id, dn, orig, desc, ext, mode, stored) = r?;
+        let body = fts_description(paths, &desc, &ext, &mode, &stored, include_text_content)?;
+        repo::fts_upsert(conn, &id, &dn, &orig, &body)?;
+    }
+    Ok(())
+}
+
+fn fts_description(
+    paths: &WorkspacePaths,
+    base_desc: &str,
+    ext: &str,
+    storage_mode: &str,
+    stored_path: &str,
+    include_text_content: bool,
+) -> AppResult<String> {
+    let mut desc = base_desc.trim().to_string();
+    if !include_text_content || !is_text_index_ext(ext) {
+        return Ok(desc);
+    }
+    let Ok(path) = absolute_path_for_row(&paths.root, storage_mode, stored_path) else {
+        return Ok(desc);
+    };
+    let Ok(bytes) = std::fs::read(&path) else {
+        return Ok(desc);
+    };
+    if bytes.len() > FTS_TEXT_MAX_BYTES {
+        return Ok(desc);
+    }
+    let excerpt = String::from_utf8_lossy(&bytes).trim().to_string();
+    if excerpt.is_empty() {
+        return Ok(desc);
+    }
+    if !desc.is_empty() {
+        desc.push(' ');
+    }
+    desc.push_str(&excerpt);
+    Ok(desc)
+}
+
+fn is_text_index_ext(ext: &str) -> bool {
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "md" | "txt" | "json" | "xml" | "yaml" | "yml" | "csv" | "log" | "sql"
+            | "html" | "htm" | "ts" | "js" | "rs" | "vue" | "css" | "toml"
+    )
 }
 
 pub fn list_folders(conn: &Connection) -> AppResult<Vec<FileFolder>> {

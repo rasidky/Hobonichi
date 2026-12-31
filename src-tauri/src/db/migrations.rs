@@ -49,7 +49,34 @@ const MIGRATION_SCRIPTS: &[(&str, &str)] = &[
         "011_planner_polish",
         include_str!("../../migrations/011_planner_polish.sql"),
     ),
+    (
+        "012_search_polish",
+        include_str!("../../migrations/012_search_polish.sql"),
+    ),
+    (
+        "013_backup",
+        include_str!("../../migrations/013_backup.sql"),
+    ),
+    (
+        "014_backup_automation",
+        include_str!("../../migrations/014_backup_automation.sql"),
+    ),
 ];
+
+pub fn script_count() -> usize {
+    MIGRATION_SCRIPTS.len()
+}
+
+pub fn pending_versions(conn: &Connection) -> AppResult<Vec<&'static str>> {
+    ensure_ledger(conn)?;
+    let mut pending = Vec::new();
+    for (version, _) in MIGRATION_SCRIPTS {
+        if !is_applied(conn, version)? {
+            pending.push(*version);
+        }
+    }
+    Ok(pending)
+}
 
 pub fn run_pending(conn: &Connection) -> AppResult<Vec<String>> {
     conn.execute_batch("PRAGMA foreign_keys = ON;")?;

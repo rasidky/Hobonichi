@@ -61,8 +61,9 @@ Run from the project root (`E:\Workshops\Hobonichi`):
 8. **Search (FTS5):** type in the search box; results show highlighted excerpts. Try `-` and `"` to confirm no SQL/FTS errors.
 9. **External change:** with the app open on a note, edit `notes\<uuid>.md` in another editor; reload the note (re-select it) → banner says the file changed on disk; then change it while the app has unsaved edits and try to save → conflict banner with **Load disk version** / **Overwrite with my edits**.
 10. **Import / export:** import a `.md` file through the folder button → appears in the list; export a note and a list to a folder → files written with sanitized names.
-11. **Global search (Phase 8A):** `Ctrl+K` → search across notes, tasks, SQL, files, journal, events, projects; filters and Enter navigation to the right workspace.
-12. **Phase 1/2 regressions:** `get_foundation_status` still works (Dashboard collapsible + Settings), theme toggle, sidebar collapse, window restore, `Ctrl+1…7` navigation.
+11. **Global search (Phase 8A–8B):** `Ctrl+K` → federated FTS, entity toggles, advanced query tokens (`type:`, `tag:`, `after:`, etc.), saved searches. `Ctrl+Shift+P` → command palette (navigate, theme, reindex).
+12. **Backup (Phase 9A):** Settings → Backup & recovery — full ZIP backup, verify, restore (restart required). `/recovery` for health check.
+13. **Phase 1/2 regressions:** `get_foundation_status` still works (Dashboard collapsible + Settings), theme toggle, sidebar collapse, window restore, `Ctrl+1…7` navigation.
 
 Set `RUST_LOG=hobonichi=debug` before `npm run tauri dev` for migration/workspace logs.
 

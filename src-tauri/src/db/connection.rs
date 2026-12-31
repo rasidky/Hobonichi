@@ -20,6 +20,10 @@ impl Database {
              PRAGMA busy_timeout = 5000;",
         )?;
 
+        let already_applied = migrations::list_applied(&conn)?;
+        if !already_applied.is_empty() && !migrations::pending_versions(&conn)?.is_empty() {
+            crate::features::backup::service::pre_migration_safety_backup(paths, &conn)?;
+        }
         let applied = migrations::run_pending(&conn)?;
         if !applied.is_empty() {
             tracing::info!(?applied, "migrations applied at startup");

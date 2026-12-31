@@ -6,6 +6,65 @@ tags: [hobonichi, changelog]
 
 All notable changes to the **Hobonichi application project** (not user data).
 
+## [0.15.0] — 2026-12-31
+
+### Phase 9C — Advanced backup
+
+**Rust**
+
+- Optional encrypted archives (`MHBKENC1`, AES-256-GCM + Argon2id); sidecar manifest unchanged for discovery.
+- Incremental backups chained via manifest `parent_backup_id` / `chain_root_id`; restore resolves the chain.
+- Selective restore via `RestoreScope` (database, file trees, workspace settings, UI prefs).
+- Tests: `encrypt_decrypt_roundtrip`, `encrypted_backup_restore_roundtrip`.
+
+**Frontend**
+
+- Settings → Backup & recovery: full/incremental mode, parent archive picker, encryption password, restore scope checkboxes, encrypted column in history.
+
+## [0.14.0] — 2026-12-30
+
+### Phase 9B — Backup automation
+
+**Rust / SQLite**
+
+- Migration `014_backup_automation.sql`: `backup_destinations`, `backup_schedule`, `backup_retention_policy`.
+- Scheduler (daily/weekdays/weekly/monthly/interval), startup missed-run catch-up, `backup_poll_scheduler`.
+- Retention preview/apply (recent/daily/weekly/monthly buckets, pins, max bytes; never delete sole verified backup).
+- Integrity report IPC; workspace root override in app data (`workspace-root.txt`).
+
+**Frontend**
+
+- Settings → **Backup automation** (schedule, destinations, retention, integrity, workspace folder).
+- `useScheduledBackups` in app shell: 5 min poll, optional backup on window close.
+
+## [0.13.0] — 2026-12-30
+
+### Phase 9A — Backup & restore essentials
+
+**Rust / SQLite**
+
+- Migration `013_backup.sql`; backup service (ZIP manifest v1, SQLite backup API, verify, restore queue).
+- Pre-migration safety backups; pending restore on next startup.
+
+**Frontend**
+
+- Settings → Backup & recovery; `/recovery` health and archive scan.
+
+## [0.12.0] — 2026-12-30
+
+### Phase 8B — Command palette & search polish
+
+**Rust / SQLite**
+
+- Migration `012_search_polish.sql`: `saved_searches`.
+- `query_parse` + `GlobalSearchFilters` in repo queries; saved search CRUD; `global_search_benchmark`.
+- Full reindex enables optional file body text in FTS.
+
+**Frontend**
+
+- `CommandPaletteDialog` (`Ctrl+Shift+P`); commands for navigation, search, reindex, theme, benchmark.
+- Global search: saved searches, query syntax hint, advanced tokens in the query string.
+
 ## [0.11.0] — 2026-12-30
 
 ### Phase 7B — Planner polish

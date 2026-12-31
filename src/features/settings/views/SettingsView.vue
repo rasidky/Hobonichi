@@ -5,6 +5,8 @@ import { useUiStore } from "@/app/stores/ui";
 import { useFoundationStatus } from "@/shared/composables/useFoundationStatus";
 import HiCard from "@/shared/ui/HiCard.vue";
 import HiButton from "@/shared/ui/HiButton.vue";
+import BackupRecoveryPanel from "@/features/settings/components/BackupRecoveryPanel.vue";
+import BackupAutomationPanel from "@/features/settings/components/BackupAutomationPanel.vue";
 
 const theme = useThemeStore();
 const { mode } = storeToRefs(theme);
@@ -57,9 +59,18 @@ const modes: { value: ThemeMode; label: string }[] = [
       >{{ status }}</pre>
     </HiCard>
 
+    <HiCard
+      title="Backup & recovery"
+      description="Full workspace ZIP backups, automation, integrity checks, and workspace relocation."
+    >
+      <BackupRecoveryPanel />
+      <BackupAutomationPanel />
+    </HiCard>
+
     <HiCard title="Keyboard shortcuts">
       <ul class="space-y-1 text-sm text-zinc-600 dark:text-zinc-400">
         <li><kbd class="font-mono text-xs">Ctrl+K</kbd> — Global search</li>
+        <li><kbd class="font-mono text-xs">Ctrl+Shift+P</kbd> — Command palette</li>
         <li><kbd class="font-mono text-xs">Ctrl+B</kbd> — Toggle sidebar</li>
         <li><kbd class="font-mono text-xs">Ctrl+,</kbd> — Settings</li>
         <li><kbd class="font-mono text-xs">Ctrl+1–7</kbd> — Jump to main sections</li>
